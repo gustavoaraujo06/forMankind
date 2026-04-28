@@ -1,19 +1,37 @@
 using UnityEngine;
 
+[RequireComponent(typeof(Rigidbody))]
 public class CelestialBody : MonoBehaviour
 {
-    [Header("Referências")]
-    [Tooltip("Perfil de atmosfera deste corpo celeste. Deixe vazio para corpo sem atmosfera (lua, asteroide, etc.).")]
+    [Header("References")]
+    [Tooltip("Atmosphere profile for this celestial body. Leave empty for airless bodies.")]
     public AtmosphereProfile atmosphere;
 
-    [Header("Configurações")]
-    [Tooltip("Raio do corpo celeste (metros). Usado para cálculo de altitude.")]
+    [Header("Settings")]
+    [Tooltip("Body radius in world units. Used for altitude calculations.")]
     public float radius = 2000f;
 
-    public Rigidbody Body { get; private set; }
+    [SerializeField, HideInInspector]
+    private Rigidbody body;
+
+    public Rigidbody Body
+    {
+        get
+        {
+            if (body == null)
+                body = GetComponent<Rigidbody>();
+
+            return body;
+        }
+    }
 
     void Awake()
     {
-        Body = GetComponent<Rigidbody>();
+        RefreshBodyReference();
+    }
+
+    public void RefreshBodyReference()
+    {
+        body = GetComponent<Rigidbody>();
     }
 }

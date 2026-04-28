@@ -135,13 +135,17 @@ public class AtmosphereRendererFeature : ScriptableRendererFeature
         }
 
         // ── Compatibility mode path (RenderGraph disabled) ───────────────────
+        [System.Obsolete("Compatibility-mode fallback. The default Unity 6 path uses RecordRenderGraph.")]
         public override void OnCameraSetup(CommandBuffer cmd, ref RenderingData renderingData)
         {
             var desc = renderingData.cameraData.cameraTargetDescriptor;
             desc.depthBufferBits = 0;
+#pragma warning disable CS0618
             RenderingUtils.ReAllocateIfNeeded(ref _tempHandle, desc, name: "_AtmosphereTemp");
+#pragma warning restore CS0618
         }
 
+        [System.Obsolete("Compatibility-mode fallback. The default Unity 6 path uses RecordRenderGraph.")]
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
         {
             if (_material == null) return;
@@ -151,7 +155,9 @@ public class AtmosphereRendererFeature : ScriptableRendererFeature
             if (comp == null || !comp.IsActive()) return;
 
             var cmd         = CommandBufferPool.Get("AtmosphereEffect");
+#pragma warning disable CS0618
             var colorTarget = renderingData.cameraData.renderer.cameraColorTargetHandle;
+#pragma warning restore CS0618
 
             Blitter.BlitCameraTexture(cmd, colorTarget, _tempHandle, _material, 0);
             Blitter.BlitCameraTexture(cmd, _tempHandle, colorTarget);

@@ -106,12 +106,10 @@ Shader "Hidden/FullScreen/Atmosphere"
                 float tStart = max(atmoHit.x, 0.0);
                 float tEnd   = atmoHit.y;
 
-                // Planet surface clips march end
-                float2 planetHit  = RaySphere(camPos, viewRayWS, C, Rp);
-                bool   hitsPlanet = (planetHit.x > 0.0 && planetHit.y > 0.0);
-                if (hitsPlanet)  tEnd = min(tEnd, planetHit.x);
-                // Opaque geometry clips march end for non-sky pixels
-                if (!isSky)      tEnd = min(tEnd, sceneT);
+                // Opaque scene depth is the only visible planet surface. The analytic sphere
+                // remains only for density height and shadow tests, not for drawing a planet disk.
+                if (!isSky)
+                    tEnd = min(tEnd, sceneT);
 
                 if (tEnd <= tStart + 1e-5)
                 {
@@ -193,7 +191,8 @@ Shader "Hidden/FullScreen/Atmosphere"
                 float  atmosphereBlend = isSky ? 1.0 : saturate(_AtmoAerialPerspectiveStrength);
                 float3 transmittance = lerp((float3)1.0, viewT, atmosphereBlend);
 
-                return float4(max(background * transmittance + inscatter * atmosphereBlend, 0.0), sceneColor.a);
+                float3 scatteredLight = 1.0 - exp(-max(inscatter, 0.0));
+                return float4(max(background * transmittance + scatteredLight * atmosphereBlend, 0.0), sceneColor.a);
             }
             ENDHLSL
         }

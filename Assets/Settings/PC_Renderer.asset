@@ -68,8 +68,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d96281623e48e74bbe275ee50c84e2d, type: 3}
   m_Name: AtmosphereRendererFeature
   m_EditorClassIdentifier: Assembly-CSharp::AtmosphereRendererFeature
-  m_Active: 1
+  m_Active: 0
   shader: {fileID: 4800000, guid: 59e91523bd517524c9921e8a001c359d, type: 3}
+  mobileQuality: 0
 --- !u!114 &7833122117494664109
 MonoBehaviour:
   m_ObjectHideFlags: 0

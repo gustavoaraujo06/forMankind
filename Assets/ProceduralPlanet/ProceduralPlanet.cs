@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -37,25 +38,46 @@ public class ProceduralPlanet : MonoBehaviour
     [ContextMenu("Generate Planet")]
     public void Generate()
     {
+        Stopwatch totalStopwatch = Stopwatch.StartNew();
+
         if (settings == null)
         {
             Debug.LogWarning("ProceduralPlanet cannot generate without PlanetSettings.", this);
             return;
         }
 
+        Stopwatch stageStopwatch = Stopwatch.StartNew();
         Clear();
+        double clearMilliseconds = stageStopwatch.Elapsed.TotalMilliseconds;
+
+        stageStopwatch.Restart();
         generatedRoot = new GameObject(GeneratedRootName).transform;
         generatedRoot.SetParent(transform, false);
 
         ConfigureWorldComponents();
+        double setupMilliseconds = stageStopwatch.Elapsed.TotalMilliseconds;
 
-        TerrainEvaluator terrainEvaluator = new TerrainEvaluator(settings.noise);
-        GenerateTerrain(terrainEvaluator);
+        PlanetMeshBuildStats terrainStats = GenerateTerrain(out double colliderMilliseconds);
 
+        PlanetMeshBuildStats waterStats = default;
+        bool waterGenerated = settings.generateWater;
         if (settings.generateWater)
-            GenerateWater();
+            waterStats = GenerateWater();
 
+        stageStopwatch.Restart();
         WireSceneReferences();
+        double wiringMilliseconds = stageStopwatch.Elapsed.TotalMilliseconds;
+
+        totalStopwatch.Stop();
+        LogGenerationTimings(
+            totalStopwatch.Elapsed.TotalMilliseconds,
+            clearMilliseconds,
+            setupMilliseconds,
+            terrainStats,
+            waterStats,
+            waterGenerated,
+            colliderMilliseconds,
+            wiringMilliseconds);
     }
 
     [ContextMenu("Clear Planet")]
@@ -84,32 +106,34 @@ public class ProceduralPlanet : MonoBehaviour
         Generate();
     }
 
-    private void GenerateTerrain(TerrainEvaluator terrainEvaluator)
+    private PlanetMeshBuildStats GenerateTerrain(out double colliderMilliseconds)
     {
         Material material = ResolveTerrainMaterial();
         Vector3[] faceNormals = PlanetMeshGenerator.CubeFaceNormals;
+        Mesh[] meshes = meshGenerator.GenerateTerrainFaceMeshes(
+            settings.terrainResolution,
+            settings.radius,
+            settings,
+            out PlanetMeshBuildStats stats);
+
+        Stopwatch colliderStopwatch = Stopwatch.StartNew();
 
         for (int i = 0; i < faceNormals.Length; i++)
         {
             Vector3 faceNormal = faceNormals[i];
             PlanetFace face = CreateFace(faceNormal, i, material);
-            PlanetMeshData meshData = meshGenerator.GenerateTerrainFace(
-                faceNormal,
-                Vector2.zero,
-                Vector2.one,
-                settings.terrainResolution,
-                settings.radius,
-                terrainEvaluator,
-                settings);
-
-            Mesh mesh = CreateMesh($"Planet Terrain Face {i}", meshData);
+            Mesh mesh = meshes[i];
             face.MeshFilter.sharedMesh = mesh;
             ConfigureTerrainCollider(face, mesh);
             faces.Add(face);
         }
+
+        colliderStopwatch.Stop();
+        colliderMilliseconds = colliderStopwatch.Elapsed.TotalMilliseconds;
+        return stats;
     }
 
-    private void GenerateWater()
+    private PlanetMeshBuildStats GenerateWater()
     {
         GameObject waterObject = new GameObject("Water");
         waterObject.transform.SetParent(generatedRoot, false);
@@ -119,8 +143,8 @@ public class ProceduralPlanet : MonoBehaviour
         meshRenderer.sharedMaterial = ResolveWaterMaterial();
 
         float waterRadius = settings.radius + settings.waterLevelOffset;
-        PlanetMeshData meshData = meshGenerator.GenerateWaterSphere(settings.waterResolution, waterRadius);
-        meshFilter.sharedMesh = CreateMesh("Planet Water", meshData);
+        meshFilter.sharedMesh = meshGenerator.GenerateWaterMesh(settings.waterResolution, waterRadius, out PlanetMeshBuildStats stats);
+        return stats;
     }
 
     private PlanetFace CreateFace(Vector3 faceNormal, int index, Material material)
@@ -259,6 +283,27 @@ public class ProceduralPlanet : MonoBehaviour
         mesh.colors = meshData.Colors;
         mesh.RecalculateBounds();
         return mesh;
+    }
+
+    private void LogGenerationTimings(
+        double totalMilliseconds,
+        double clearMilliseconds,
+        double setupMilliseconds,
+        PlanetMeshBuildStats terrainStats,
+        PlanetMeshBuildStats waterStats,
+        bool waterGenerated,
+        double colliderMilliseconds,
+        double wiringMilliseconds)
+    {
+        string waterText = waterGenerated
+            ? $"water setup: {waterStats.SetupMilliseconds:0.00} ms | water jobs: {waterStats.JobMilliseconds:0.00} ms | water apply: {waterStats.ApplyMilliseconds:0.00} ms"
+            : "water: skipped";
+
+        Debug.Log(
+            $"Planet generated in {totalMilliseconds:0.00} ms | clear: {clearMilliseconds:0.00} ms | setup: {setupMilliseconds:0.00} ms | "
+            + $"terrain setup: {terrainStats.SetupMilliseconds:0.00} ms | terrain jobs: {terrainStats.JobMilliseconds:0.00} ms | terrain apply: {terrainStats.ApplyMilliseconds:0.00} ms | "
+            + $"{waterText} | colliders: {colliderMilliseconds:0.00} ms | wiring: {wiringMilliseconds:0.00} ms",
+            this);
     }
 
     private Material ResolveTerrainMaterial()

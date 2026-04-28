@@ -58,3 +58,87 @@
 - Made mountains depend almost entirely on broad low-frequency mass noise, with ridge noise reduced to a minor silhouette hint.
 - Reduced cliff, canyon, plateau, warp, and octave settings in `Earth.asset` so visual variety remains without rough displacement everywhere.
 - Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings after the playable smooth terrain correction.
+
+# Burst Planet Generation
+
+- [x] Add explicit Burst and Collections package dependencies.
+- [x] Port terrain evaluation to Burst-compatible job data while preserving formulas.
+- [x] Generate terrain vertices, indices, colors, and normals through synchronous jobs.
+- [x] Generate water vertices and indices through synchronous jobs.
+- [x] Add explicit generation timing output to the Unity Console.
+- [x] Verify compilation/build and update this review with results.
+
+## Burst Planet Generation Review
+
+- Added `PlanetMeshJobs.cs` with Burst-compatible terrain and water generation jobs, unmanaged settings, and interleaved mesh vertex data.
+- Updated `PlanetMeshGenerator` to allocate writable mesh data, schedule all terrain faces together, complete synchronously, and apply meshes on the main thread.
+- Kept terrain normal accumulation as a Burst `IJob` per face to preserve the existing triangle accumulation order and lighting result.
+- Updated `ProceduralPlanet` to use the job-backed generator and log explicit generation timings for setup, jobs, mesh apply, colliders, and scene wiring.
+- Added direct `com.unity.burst` and `com.unity.collections` dependencies.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+- Unity batch build could not run because another Unity instance currently has this project open.
+- Fixed `MeshData.SetSubMesh` ordering so Unity validates indices only after generation jobs have populated the index buffers.
+- Fixed Unity job safety dependencies between vertex-buffer and index-buffer writes from the same `MeshData` allocation.
+- Fixed normal recalculation job alias safety for simultaneous read-only index and writable vertex views from the same `MeshData` allocation.
+- Fixed terrain `MeshDataArray` safety by capturing all mesh data buffer views before scheduling any face jobs.
+- Reordered generated vertex layout to Unity's standard `Position`, `Normal`, `Color`, `TexCoord0` order.
+- Kept terrain faces parallel by adding targeted safety annotations to generated mesh buffer fields after verifying each face writes distinct `MeshData` buffers.
+
+# Procedural Tree Generator
+
+- [x] Add `TreeSettings` and tree style preset data.
+- [x] Implement reusable mesh assembly helpers with flat-shaded normals and vertex colors.
+- [x] Implement low-poly cylinder, cone, pyramid, and cube primitives.
+- [x] Implement runtime pine tree generation with stacked leaf layers.
+- [x] Implement optional blocky cube-cluster tree generation using the same mesh builder.
+- [x] Add a simple preview component for generating and refreshing a mesh in scene.
+- [x] Verify C# compilation or Unity build where possible.
+
+## Procedural Tree Generator Review
+
+- Added runtime procedural vegetation scripts under `Assets/ProceduralVegetation`.
+- Added `TreeSettings` presets for pine and blocky styles with trunk, foliage, color, scale, and controlled variation parameters.
+- Added `MeshBuilder` with flat-shaded vertex duplication, explicit normals, vertex colors, triangle indexing, and mesh bounds recalculation.
+- Added `TreePrimitiveFactory` for low-poly tapered cylinders, cones, pyramids, and cube clusters.
+- Added `ProceduralTreeGenerator` with deterministic seeded mesh generation, pine stacked leaf layers, blocky crown clusters, and reusable variant generation.
+- Added `ProceduralTreePreview` for scene preview generation with the existing vertex-color shader when no material is assigned.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+
+# Procedural Tree System Upgrade
+
+- [x] Preserve the existing tree preview and `ProceduralTreeGenerator.GenerateMesh` API.
+- [x] Add skeleton data for trunk, roots, branches, and leaf attachment points.
+- [x] Implement deterministic trunk, root, recursive branch, and foliage-point generation.
+- [x] Convert skeleton branches and roots into tapered low-poly mesh geometry.
+- [x] Add low-poly blob, cube-cluster, and pine-mass foliage generation.
+- [x] Extend `TreeSettings` with species, branch, root, foliage, variation, and LOD controls.
+- [x] Add LOD mesh generation from the same skeleton.
+- [x] Update preview tooling with seed randomization and optional LOD preview.
+- [x] Verify C# compilation or Unity build where possible.
+
+## Procedural Tree System Upgrade Plan
+
+- Keep the implementation focused inside `Assets/ProceduralVegetation` and avoid environment scattering, wind, animation, or gameplay systems.
+- Use `TreeSettings` as the current ScriptableObject preset asset to avoid breaking existing scene references, while expanding it into species-style structural settings.
+- Generate a deterministic `TreeSkeleton` first, then build all meshes from that skeleton so LODs remain visually consistent.
+- Use one combined vertex-color mesh per LOD for now because the existing renderer path is vertex-color based and already efficient for preview/runtime generation.
+- Keep low-poly style by using low radial segment counts, flat-shaded triangles, chunky roots, and geometric foliage primitives.
+- Verify with `dotnet build "ForMankind.sln"`; if Unity is locked by the editor, record that separately.
+
+## Procedural Tree System Upgrade Review
+
+- Added a skeleton-first tree pipeline with `TreeSkeleton`, `BranchNode`, `RootNode`, `LeafClusterPoint`, and deterministic generation entry points.
+- Replaced primitive-only generation with curved segmented trunks, exposed roots, recursive branches, leaf attachment points, geometric foliage, and LOD mesh output.
+- Expanded `TreeSettings` into species-style controls for pine, blocky, broadleaf, dead, shrub, and alien/fantasy variants while keeping the existing asset type and `GenerateMesh` API.
+- Added `TreeMeshBuilder` for low-poly tapered tubes, root meshes, blob foliage, cube clusters, pine masses, branch/root caps, vertex colors, and LOD filtering.
+- Updated `ProceduralTreePreview` with random seed regeneration, LOD preview, optional `LODGroup` hierarchy generation, and edit-mode cleanup for generated meshes/materials/default settings.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+
+## Procedural Tree Continuity Correction Review
+
+- Replaced independent trunk/branch segment tubes with chain-based ring generation so connected skeleton segments share aligned ring positions and no longer look like disconnected log pieces.
+- Added transported ring frames along branch chains to reduce sudden radial rotation changes across curved trunks and branches.
+- Added low-poly branch joint collars to softly blend child branches into parent wood while preserving the faceted style.
+- Embedded root starts slightly into the trunk base, blended root color toward trunk color, and added root flare lobes so exposed roots visually grow from the base.
+- Tuned pine presets to keep root flare minimal while broadleaf and alien variants retain stronger root grounding.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.

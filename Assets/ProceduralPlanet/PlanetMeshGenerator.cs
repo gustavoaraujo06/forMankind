@@ -1,7 +1,16 @@
+using System.Diagnostics;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class PlanetMeshGenerator
 {
+    private const int TerrainVertexBatchSize = 32;
+    private const int IndexBatchSize = 64;
+    private const int WaterVertexBatchSize = 64;
+
     private static readonly Vector3[] FaceNormals =
     {
         Vector3.up,
@@ -13,6 +22,148 @@ public class PlanetMeshGenerator
     };
 
     public static Vector3[] CubeFaceNormals => FaceNormals;
+
+    public Mesh[] GenerateTerrainFaceMeshes(
+        int resolution,
+        float radius,
+        PlanetSettings settings,
+        out PlanetMeshBuildStats stats)
+    {
+        resolution = Mathf.Max(1, resolution);
+        stats = new PlanetMeshBuildStats();
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        int vertexStride = resolution + 1;
+        int vertexCount = vertexStride * vertexStride;
+        int indexCount = resolution * resolution * 6;
+        Bounds meshBounds = CreatePlanetBounds(radius, settings.noise.elevationStrength);
+        PlanetNoiseJobSettings noiseSettings = CreateNoiseJobSettings(settings.noise);
+        PlanetColorJobSettings colorSettings = CreateColorJobSettings(settings);
+        Mesh.MeshDataArray meshDataArray = Mesh.AllocateWritableMeshData(FaceNormals.Length);
+        Mesh[] meshes = new Mesh[FaceNormals.Length];
+        NativeArray<PlanetVertex>[] vertexBuffers = new NativeArray<PlanetVertex>[FaceNormals.Length];
+        NativeArray<int>[] indexBuffers = new NativeArray<int>[FaceNormals.Length];
+        JobHandle combinedHandle = default;
+
+        for (int i = 0; i < FaceNormals.Length; i++)
+        {
+            Mesh.MeshData meshData = meshDataArray[i];
+            meshData.SetVertexBufferParams(vertexCount, PlanetMeshVertexLayout.Descriptors);
+            meshData.SetIndexBufferParams(indexCount, IndexFormat.UInt32);
+            meshData.subMeshCount = 1;
+            vertexBuffers[i] = meshData.GetVertexData<PlanetVertex>();
+            indexBuffers[i] = meshData.GetIndexData<int>();
+            meshes[i] = CreateWritableMesh($"Planet Terrain Face {i}");
+        }
+
+        for (int i = 0; i < FaceNormals.Length; i++)
+        {
+            NativeArray<PlanetVertex> vertices = vertexBuffers[i];
+            NativeArray<int> indices = indexBuffers[i];
+            float3 faceNormal = ToFloat3(FaceNormals[i]);
+
+            JobHandle vertexHandle = new GenerateTerrainVerticesJob
+            {
+                Resolution = resolution,
+                Radius = radius,
+                FaceNormal = faceNormal,
+                UvMin = float2.zero,
+                UvMax = new float2(1f, 1f),
+                NoiseSettings = noiseSettings,
+                ColorSettings = colorSettings,
+                Vertices = vertices
+            }.Schedule(vertexCount, TerrainVertexBatchSize);
+
+            JobHandle indexHandle = new GenerateTerrainIndicesJob
+            {
+                Resolution = resolution,
+                Indices = indices
+            }.Schedule(resolution * resolution, IndexBatchSize, vertexHandle);
+
+            JobHandle normalsHandle = new RecalculateTerrainNormalsJob
+            {
+                Vertices = vertices,
+                Indices = indices
+            }.Schedule(indexHandle);
+
+            combinedHandle = JobHandle.CombineDependencies(combinedHandle, normalsHandle);
+        }
+
+        stats.SetupMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+        stopwatch.Restart();
+        combinedHandle.Complete();
+        for (int i = 0; i < FaceNormals.Length; i++)
+            meshDataArray[i].SetSubMesh(0, CreateSubMeshDescriptor(indexCount, vertexCount, meshBounds), MeshUpdateFlags.DontRecalculateBounds);
+        stats.JobMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+        stopwatch.Restart();
+        Mesh.ApplyAndDisposeWritableMeshData(meshDataArray, meshes, MeshUpdateFlags.DontRecalculateBounds);
+        for (int i = 0; i < meshes.Length; i++)
+            meshes[i].bounds = meshBounds;
+        stats.ApplyMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+        return meshes;
+    }
+
+    public Mesh GenerateWaterMesh(
+        int resolution,
+        float radius,
+        out PlanetMeshBuildStats stats)
+    {
+        resolution = Mathf.Max(1, resolution);
+        stats = new PlanetMeshBuildStats();
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        int vertexStride = resolution + 1;
+        int verticesPerFace = vertexStride * vertexStride;
+        int indicesPerFace = resolution * resolution * 6;
+        int vertexCount = verticesPerFace * FaceNormals.Length;
+        int indexCount = indicesPerFace * FaceNormals.Length;
+        Bounds meshBounds = CreatePlanetBounds(radius, 0f);
+        Mesh.MeshDataArray meshDataArray = Mesh.AllocateWritableMeshData(1);
+        Mesh.MeshData meshData = meshDataArray[0];
+        meshData.SetVertexBufferParams(vertexCount, PlanetMeshVertexLayout.Descriptors);
+        meshData.SetIndexBufferParams(indexCount, IndexFormat.UInt32);
+        meshData.subMeshCount = 1;
+
+        NativeArray<PlanetVertex> vertices = meshData.GetVertexData<PlanetVertex>();
+        NativeArray<int> indices = meshData.GetIndexData<int>();
+        NativeArray<float3> faceNormals = new NativeArray<float3>(FaceNormals.Length, Allocator.TempJob);
+        for (int i = 0; i < FaceNormals.Length; i++)
+            faceNormals[i] = ToFloat3(FaceNormals[i]);
+
+        JobHandle vertexHandle = new GenerateWaterVerticesJob
+        {
+            Resolution = resolution,
+            Radius = radius,
+            FaceNormals = faceNormals,
+            Vertices = vertices
+        }.Schedule(vertexCount, WaterVertexBatchSize);
+
+        JobHandle indexHandle = new GenerateWaterIndicesJob
+        {
+            Resolution = resolution,
+            Indices = indices
+        }.Schedule(resolution * resolution * FaceNormals.Length, IndexBatchSize, vertexHandle);
+
+        JobHandle combinedHandle = JobHandle.CombineDependencies(vertexHandle, indexHandle);
+        Mesh mesh = CreateWritableMesh("Planet Water");
+        stats.SetupMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+        stopwatch.Restart();
+        combinedHandle.Complete();
+        faceNormals.Dispose();
+        meshData.SetSubMesh(0, CreateSubMeshDescriptor(indexCount, vertexCount, meshBounds), MeshUpdateFlags.DontRecalculateBounds);
+        stats.JobMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+        stopwatch.Restart();
+        Mesh.ApplyAndDisposeWritableMeshData(meshDataArray, mesh, MeshUpdateFlags.DontRecalculateBounds);
+        mesh.bounds = meshBounds;
+        stats.ApplyMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+        return mesh;
+    }
 
     public PlanetMeshData GenerateTerrainFace(
         Vector3 faceNormal,
@@ -214,5 +365,105 @@ public class PlanetMeshGenerator
             else
                 meshData.Normals[i].Normalize();
         }
+    }
+
+    private static Mesh CreateWritableMesh(string meshName)
+    {
+        return new Mesh
+        {
+            name = meshName,
+            indexFormat = IndexFormat.UInt32
+        };
+    }
+
+    private static Bounds CreatePlanetBounds(float radius, float positiveElevation)
+    {
+        float maxRadius = Mathf.Max(0f, radius + Mathf.Max(0f, positiveElevation));
+        return new Bounds(Vector3.zero, Vector3.one * maxRadius * 2f);
+    }
+
+    private static SubMeshDescriptor CreateSubMeshDescriptor(int indexCount, int vertexCount, Bounds bounds)
+    {
+        return new SubMeshDescriptor(0, indexCount, MeshTopology.Triangles)
+        {
+            bounds = bounds,
+            vertexCount = vertexCount
+        };
+    }
+
+    private static PlanetNoiseJobSettings CreateNoiseJobSettings(NoiseSettings settings)
+    {
+        settings ??= new NoiseSettings();
+
+        return new PlanetNoiseJobSettings
+        {
+            Seed = settings.seed,
+            ContinentScale = settings.continentScale,
+            ContinentOctaves = settings.continentOctaves,
+            ContinentPersistence = settings.continentPersistence,
+            ContinentLacunarity = settings.continentLacunarity,
+            ContinentStrength = settings.continentStrength,
+            WarpScale = settings.warpScale,
+            WarpOctaves = settings.warpOctaves,
+            WarpPersistence = settings.warpPersistence,
+            WarpLacunarity = settings.warpLacunarity,
+            WarpStrength = settings.warpStrength,
+            DetailScale = settings.detailScale,
+            DetailOctaves = settings.detailOctaves,
+            DetailPersistence = settings.detailPersistence,
+            DetailLacunarity = settings.detailLacunarity,
+            DetailStrength = settings.detailStrength,
+            PlainUndulationStrength = settings.plainUndulationStrength,
+            MountainStart = settings.mountainStart,
+            MountainBlend = settings.mountainBlend,
+            MountainChainScale = settings.mountainChainScale,
+            MountainChainOctaves = settings.mountainChainOctaves,
+            MountainChainPersistence = settings.mountainChainPersistence,
+            MountainChainLacunarity = settings.mountainChainLacunarity,
+            MountainChainStrength = settings.mountainChainStrength,
+            MountainRidgeSharpness = settings.mountainRidgeSharpness,
+            PlateauStrength = settings.plateauStrength,
+            CliffStrength = settings.cliffStrength,
+            CanyonStrength = settings.canyonStrength,
+            CanyonScale = settings.canyonScale,
+            MoistureScale = settings.moistureScale,
+            TemperatureScale = settings.temperatureScale,
+            SeaLevel = settings.seaLevel,
+            CoastBlend = settings.coastBlend,
+            ElevationStrength = settings.elevationStrength,
+            OceanDepthStrength = settings.oceanDepthStrength,
+            SeedOffset = new float3(
+                settings.seed * 13.17f,
+                settings.seed * 37.91f,
+                settings.seed * 91.43f)
+        };
+    }
+
+    private static PlanetColorJobSettings CreateColorJobSettings(PlanetSettings settings)
+    {
+        return new PlanetColorJobSettings
+        {
+            DeepOceanColor = ToFloat4(settings.deepOceanColor),
+            ShallowOceanColor = ToFloat4(settings.shallowOceanColor),
+            BeachColor = ToFloat4(settings.beachColor),
+            LowlandColor = ToFloat4(settings.lowlandColor),
+            DryLowlandColor = ToFloat4(settings.dryLowlandColor),
+            WetLowlandColor = ToFloat4(settings.wetLowlandColor),
+            PlateauColor = ToFloat4(settings.plateauColor),
+            CliffColor = ToFloat4(settings.cliffColor),
+            CanyonColor = ToFloat4(settings.canyonColor),
+            MountainColor = ToFloat4(settings.mountainColor),
+            SnowColor = ToFloat4(settings.snowColor)
+        };
+    }
+
+    private static float3 ToFloat3(Vector3 value)
+    {
+        return new float3(value.x, value.y, value.z);
+    }
+
+    private static float4 ToFloat4(Color value)
+    {
+        return new float4(value.r, value.g, value.b, value.a);
     }
 }

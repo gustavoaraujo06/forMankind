@@ -59,7 +59,6 @@ public class PlanetMeshGenerator
                 TerrainSample sample = terrainEvaluator.Evaluate(sphereDirection);
 
                 meshData.Vertices[vertexIndex] = sphereDirection * (radius + sample.Elevation);
-                meshData.Normals[vertexIndex] = sphereDirection;
                 meshData.UVs[vertexIndex] = faceUv;
                 meshData.Colors[vertexIndex] = EvaluateTerrainColor(sample, settings);
 
@@ -79,6 +78,8 @@ public class PlanetMeshGenerator
                 meshData.Triangles[triangleIndex++] = d;
             }
         }
+
+        RecalculateNormals(meshData);
 
         return meshData;
     }
@@ -157,12 +158,61 @@ public class PlanetMeshGenerator
         if (!sample.IsLand)
             return Color.Lerp(settings.deepOceanColor, settings.shallowOceanColor, sample.Coast01);
 
-        if (sample.LandHeight01 < 0.25f)
-            return settings.lowlandColor;
+        float beachMask = 1f - Smooth01(0.02f, 0.12f, sample.LandHeight01);
+        float warmDryMask = sample.Temperature01 * (1f - sample.Moisture01);
+        Color lowland = Color.Lerp(settings.dryLowlandColor, settings.wetLowlandColor, sample.Moisture01);
+        lowland = Color.Lerp(lowland, settings.lowlandColor, sample.PlainMask * 0.35f);
+        lowland = Color.Lerp(lowland, settings.dryLowlandColor, warmDryMask * 0.45f);
 
-        if (sample.LandHeight01 < 0.7f)
-            return settings.mountainColor;
+        Color color = Color.Lerp(settings.beachColor, lowland, 1f - beachMask);
+        color = Color.Lerp(color, settings.plateauColor, sample.PlateauMask * 0.75f);
+        color = Color.Lerp(color, settings.canyonColor, sample.CanyonMask * 0.85f);
+        color = Color.Lerp(color, settings.cliffColor, sample.CliffMask * 0.9f);
+        color = Color.Lerp(color, settings.mountainColor, sample.MountainMask * 0.85f);
 
-        return settings.snowColor;
+        float snowMask = Smooth01(0.72f, 0.92f, sample.LandHeight01)
+            * (1f - Smooth01(0.2f, 0.62f, sample.Temperature01));
+
+        return Color.Lerp(color, settings.snowColor, snowMask);
+    }
+
+    private float Smooth01(float from, float to, float value)
+    {
+        if (Mathf.Approximately(from, to))
+            return value >= to ? 1f : 0f;
+
+        float t = Mathf.Clamp01((value - from) / (to - from));
+        return t * t * (3f - 2f * t);
+    }
+
+    private void RecalculateNormals(PlanetMeshData meshData)
+    {
+        for (int i = 0; i < meshData.Normals.Length; i++)
+            meshData.Normals[i] = Vector3.zero;
+
+        for (int i = 0; i < meshData.Triangles.Length; i += 3)
+        {
+            int a = meshData.Triangles[i];
+            int b = meshData.Triangles[i + 1];
+            int c = meshData.Triangles[i + 2];
+
+            Vector3 normal = Vector3.Cross(meshData.Vertices[b] - meshData.Vertices[a], meshData.Vertices[c] - meshData.Vertices[a]);
+            Vector3 outward = (meshData.Vertices[a] + meshData.Vertices[b] + meshData.Vertices[c]).normalized;
+
+            if (Vector3.Dot(normal, outward) < 0f)
+                normal = -normal;
+
+            meshData.Normals[a] += normal;
+            meshData.Normals[b] += normal;
+            meshData.Normals[c] += normal;
+        }
+
+        for (int i = 0; i < meshData.Normals.Length; i++)
+        {
+            if (meshData.Normals[i].sqrMagnitude <= 0.000001f)
+                meshData.Normals[i] = meshData.Vertices[i].normalized;
+            else
+                meshData.Normals[i].Normalize();
+        }
     }
 }

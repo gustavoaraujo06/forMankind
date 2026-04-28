@@ -12,34 +12,58 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ced4946d13f9572499a4598e1db58099, type: 3}
   m_Name: Earth
   m_EditorClassIdentifier: Assembly-CSharp::PlanetSettings
-  radius: 2000
+  radius: 4000
   terrainResolution: 256
   noise:
     seed: 1
-    continentScale: 1.4
+    continentScale: 1.25
     continentOctaves: 3
-    continentPersistence: 0.38
-    continentLacunarity: 2
-    continentStrength: 1
-    detailScale: 10
-    detailOctaves: 3
-    detailPersistence: 0.35
-    detailLacunarity: 2
-    detailStrength: 0.12
-    plainUndulationStrength: 0.01
-    mountainStart: 0.55
-    mountainBlend: 0.25
+    continentPersistence: 0.34
+    continentLacunarity: 1.75
+    continentStrength: 1.18
+    warpScale: 1.35
+    warpOctaves: 2
+    warpPersistence: 0.32
+    warpLacunarity: 1.75
+    warpStrength: 0.18
+    detailScale: 3.6
+    detailOctaves: 1
+    detailPersistence: 0.22
+    detailLacunarity: 1.55
+    detailStrength: 0.008
+    plainUndulationStrength: 0.008
+    mountainStart: 0.34
+    mountainBlend: 0.52
     mountainSharpness: 2.5
-    seaLevel: 0.52
-    coastBlend: 0.08
-    elevationStrength: 70
-    oceanDepthStrength: 25
+    mountainChainScale: 1.65
+    mountainChainOctaves: 2
+    mountainChainPersistence: 0.28
+    mountainChainLacunarity: 1.55
+    mountainChainStrength: 1.02
+    mountainRidgeSharpness: 0.8
+    plateauStrength: 0.08
+    plateauSteps: 5
+    cliffStrength: 0.08
+    canyonStrength: 0.025
+    canyonScale: 2.8
+    moistureScale: 3.1
+    temperatureScale: 2.25
+    seaLevel: 0.5
+    coastBlend: 0.075
+    elevationStrength: 900
+    oceanDepthStrength: 360
   terrainMaterial: {fileID: 0}
-  deepOceanColor: {r: 0.01, g: 0.05, b: 0.18, a: 1}
-  shallowOceanColor: {r: 0.05, g: 0.32, b: 0.48, a: 1}
-  lowlandColor: {r: 0.16, g: 0.42, b: 0.16, a: 1}
-  mountainColor: {r: 0.38, g: 0.32, b: 0.25, a: 1}
-  snowColor: {r: 0.88, g: 0.9, b: 0.88, a: 1}
+  deepOceanColor: {r: 0.015, g: 0.04, b: 0.28, a: 1}
+  shallowOceanColor: {r: 0.02, g: 0.78, b: 0.9, a: 1}
+  beachColor: {r: 1, g: 0.82, b: 0.22, a: 1}
+  lowlandColor: {r: 0.12, g: 0.95, b: 0.23, a: 1}
+  dryLowlandColor: {r: 1, g: 0.58, b: 0.1, a: 1}
+  wetLowlandColor: {r: 0.02, g: 0.78, b: 0.34, a: 1}
+  plateauColor: {r: 0.68, g: 0.24, b: 0.95, a: 1}
+  cliffColor: {r: 1, g: 0.28, b: 0.24, a: 1}
+  canyonColor: {r: 0.75, g: 0.16, b: 0.06, a: 1}
+  mountainColor: {r: 0.38, g: 0.2, b: 0.56, a: 1}
+  snowColor: {r: 0.88, g: 1, b: 1, a: 1}
   generateWater: 1
   waterResolution: 128
   waterLevelOffset: 0.25

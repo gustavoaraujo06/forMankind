@@ -14,7 +14,13 @@ public class PlanetSettings : ScriptableObject
     [Header("Terrain Colors")]
     public Color deepOceanColor = new Color(0.01f, 0.05f, 0.18f, 1f);
     public Color shallowOceanColor = new Color(0.05f, 0.32f, 0.48f, 1f);
+    public Color beachColor = new Color(0.95f, 0.78f, 0.32f, 1f);
     public Color lowlandColor = new Color(0.16f, 0.42f, 0.16f, 1f);
+    public Color dryLowlandColor = new Color(0.88f, 0.55f, 0.16f, 1f);
+    public Color wetLowlandColor = new Color(0.05f, 0.7f, 0.24f, 1f);
+    public Color plateauColor = new Color(0.63f, 0.28f, 0.82f, 1f);
+    public Color cliffColor = new Color(0.95f, 0.34f, 0.28f, 1f);
+    public Color canyonColor = new Color(0.72f, 0.2f, 0.1f, 1f);
     public Color mountainColor = new Color(0.38f, 0.32f, 0.25f, 1f);
     public Color snowColor = new Color(0.88f, 0.9f, 0.88f, 1f);
 

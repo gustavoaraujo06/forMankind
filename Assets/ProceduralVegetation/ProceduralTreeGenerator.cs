@@ -14,6 +14,7 @@ public static class ProceduralTreeGenerator
         try
         {
             TreeGenerationVariant variant = ResolveVariant(generationSettings, seed);
+            WarnIfRuntimeGenerationDisabled(generationSettings);
             TreeSkeleton skeleton = TreeSkeletonGenerator.Generate(generationSettings, SafeSeed(seed + 101), variant);
             TreeLODLevelSettings lod = GetLOD(generationSettings, 0);
             return TreeMeshBuilder.BuildMesh(generationSettings, skeleton, variant, lod, seed);
@@ -32,6 +33,7 @@ public static class ProceduralTreeGenerator
         try
         {
             TreeGenerationVariant variant = ResolveVariant(generationSettings, seed);
+            WarnIfRuntimeGenerationDisabled(generationSettings);
             TreeSkeleton skeleton = TreeSkeletonGenerator.Generate(generationSettings, SafeSeed(seed + 101), variant);
             TreeLODLevelSettings[] levels = generationSettings.lod != null && generationSettings.lod.levels != null && generationSettings.lod.levels.Length > 0
                 ? generationSettings.lod.levels
@@ -57,6 +59,7 @@ public static class ProceduralTreeGenerator
         try
         {
             TreeGenerationVariant variant = ResolveVariant(generationSettings, seed);
+            WarnIfRuntimeGenerationDisabled(generationSettings);
             return TreeSkeletonGenerator.Generate(generationSettings, SafeSeed(seed + 101), variant);
         }
         finally
@@ -154,6 +157,10 @@ public static class ProceduralTreeGenerator
         clone.branches = source.branches ?? preset.branches;
         clone.roots = source.roots ?? preset.roots;
         clone.foliage = source.foliage ?? preset.foliage;
+        clone.detailProfile = source.detailProfile;
+        clone.geometryDetail = source.geometryDetail ?? preset.geometryDetail;
+        clone.shading = source.shading ?? preset.shading;
+        clone.generation = source.generation ?? preset.generation;
         clone.lod = source.lod ?? preset.lod;
         clone.variation = source.variation ?? preset.variation;
         clone.trunkColor = source.trunkColor;
@@ -176,10 +183,22 @@ public static class ProceduralTreeGenerator
             || settings.branches == null
             || settings.roots == null
             || settings.foliage == null
+            || settings.geometryDetail == null
+            || settings.shading == null
+            || settings.generation == null
             || settings.lod == null
             || settings.lod.levels == null
             || settings.lod.levels.Length == 0
             || settings.variation == null;
+    }
+
+    private static void WarnIfRuntimeGenerationDisabled(TreeSettings settings)
+    {
+        if (!Application.isPlaying || settings == null || settings.generation == null)
+            return;
+
+        if (settings.generation.generateInEditorOnly && !settings.generation.allowRuntimeGeneration)
+            Debug.LogWarning("Tree mesh generation is configured for editor-only use. Generate and cache tree variations before entering Play mode for production content.");
     }
 
     private static void DestroyGenerationSettings(TreeSettings settings, bool shouldDestroy)

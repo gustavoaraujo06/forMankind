@@ -24,7 +24,7 @@ public static class TreeSkeletonGenerator
     private static List<int> GenerateTrunk(TreeSkeleton skeleton, TreeSettings settings, TreeGenerationVariant variant, Random random)
     {
         TreeTrunkSettings trunk = settings.trunk;
-        int segmentCount = Mathf.Max(2, trunk.segmentCount);
+        int segmentCount = Mathf.Max(2, settings.geometryDetail != null ? Mathf.Max(trunk.segmentCount, settings.geometryDetail.trunkLengthSegments) : trunk.segmentCount);
         float height = Mathf.Max(0.1f, Range(random, trunk.heightRange) * variant.heightScale);
         float baseRadius = Mathf.Max(0.02f, Range(random, trunk.baseRadiusRange) * variant.radiusScale);
         float topRadius = Mathf.Max(0.01f, baseRadius * Mathf.Clamp(trunk.topRadiusScale, 0.02f, 0.8f));
@@ -92,7 +92,7 @@ public static class TreeSkeletonGenerator
     {
         TreeRootSettings roots = settings.roots;
         int rootCount = Mathf.Max(0, Range(random, roots.countRange.x, roots.countRange.y));
-        int segmentsPerRoot = Mathf.Max(1, roots.segmentsPerRoot);
+        int segmentsPerRoot = Mathf.Max(1, settings.geometryDetail != null ? Mathf.Max(roots.segmentsPerRoot, settings.geometryDetail.rootCurveSegments) : roots.segmentsPerRoot);
         float rotationOffset = Range(random, 0f, 360f);
 
         for (int i = 0; i < rootCount; i++)
@@ -214,7 +214,7 @@ public static class TreeSkeletonGenerator
         TreeGenerationVariant variant,
         Random random)
     {
-        int segmentCount = Mathf.Max(1, settings.branches.segmentsPerBranch);
+        int segmentCount = GetBranchCurveSegments(settings, depth);
         List<int> indices = new List<int>(segmentCount);
         Vector3 current = start;
         Vector3 direction = initialDirection.normalized;
@@ -332,6 +332,21 @@ public static class TreeSkeletonGenerator
         return Range(random, 0f, 1f) < chance;
     }
 
+    private static int GetBranchCurveSegments(TreeSettings settings, int depth)
+    {
+        int fallback = Mathf.Max(1, settings.branches.segmentsPerBranch);
+        if (settings.geometryDetail == null)
+            return fallback;
+
+        if (depth <= 1)
+            return Mathf.Max(fallback, settings.geometryDetail.primaryBranchCurveSegments);
+
+        if (depth == 2)
+            return Mathf.Max(fallback, settings.geometryDetail.secondaryBranchCurveSegments);
+
+        return Mathf.Max(1, settings.geometryDetail.twigCurveSegments);
+    }
+
     private static bool[] BuildChildLookup(List<BranchNode> branches)
     {
         bool[] hasChild = new bool[branches.Count];
@@ -365,6 +380,12 @@ public static class TreeSkeletonGenerator
             settings.roots = GetStylePreset(settings, ref preset).roots;
         if (settings.foliage == null)
             settings.foliage = GetStylePreset(settings, ref preset).foliage;
+        if (settings.geometryDetail == null)
+            settings.geometryDetail = GetStylePreset(settings, ref preset).geometryDetail;
+        if (settings.shading == null)
+            settings.shading = GetStylePreset(settings, ref preset).shading;
+        if (settings.generation == null)
+            settings.generation = GetStylePreset(settings, ref preset).generation;
         if (settings.variation == null)
             settings.variation = GetStylePreset(settings, ref preset).variation;
         if (settings.lod == null)

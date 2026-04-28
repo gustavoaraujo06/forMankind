@@ -17,12 +17,20 @@ public static class TreeMeshBuilder
         MeshBuilder builder = new MeshBuilder();
         bool[] keptBranches = BuildKeptBranchLookup(skeleton, lod, seed);
 
+        if (lod.useGeometricSilhouette)
+        {
+            AddGeometricSilhouetteLOD(builder, settings, skeleton, variant, lod, keptBranches, seed);
+            builder.Transform(variant.rootTransform);
+            return builder.BuildMesh($"Procedural {settings.style} Tree {lod.name} {seed}");
+        }
+
         AddBranches(builder, settings, skeleton, variant, lod, keptBranches, seed);
 
         if (lod.includeRoots)
-            AddRoots(builder, settings, skeleton, variant, seed);
+            AddRoots(builder, settings, skeleton, variant, lod, seed);
 
-        AddFoliage(builder, settings, skeleton, variant, lod, keptBranches, seed);
+        if (lod.includeFoliage)
+            AddFoliage(builder, settings, skeleton, variant, lod, keptBranches, seed);
 
         builder.Transform(variant.rootTransform);
         return builder.BuildMesh($"Procedural {settings.style} Tree {lod.name} {seed}");
@@ -40,7 +48,7 @@ public static class TreeMeshBuilder
         if (settings.trunk.useContinuousBranchMeshes)
         {
             AddBranchChains(builder, settings, skeleton, variant, lod, keptBranches, seed);
-            AddBranchJointCollars(builder, settings, skeleton, variant, keptBranches, seed);
+            AddBranchJointCollars(builder, settings, skeleton, variant, lod, keptBranches, seed);
             return;
         }
 
@@ -51,7 +59,7 @@ public static class TreeMeshBuilder
                 continue;
 
             BranchNode branch = skeleton.branches[i];
-            int radialSegments = branch.isTrunk ? lod.trunkRadialSegments : lod.branchRadialSegments;
+            int radialSegments = GetRadialSegmentsForBranch(settings, branch, lod);
             radialSegments = Mathf.Max(3, radialSegments);
             float irregularity = branch.isTrunk ? settings.trunk.irregularity : settings.trunk.irregularity * 0.35f;
             bool capStart = branch.parentIndex < 0 || branch.parentIndex >= keptBranches.Length || !keptBranches[branch.parentIndex];
@@ -73,11 +81,70 @@ public static class TreeMeshBuilder
         }
     }
 
+    private static void AddGeometricSilhouetteLOD(
+        MeshBuilder builder,
+        TreeSettings settings,
+        TreeSkeleton skeleton,
+        TreeGenerationVariant variant,
+        TreeLODLevelSettings lod,
+        bool[] keptBranches,
+        int seed)
+    {
+        for (int i = 0; i < skeleton.branches.Count; i++)
+            keptBranches[i] = skeleton.branches[i].isTrunk;
+
+        AddBranchChains(builder, settings, skeleton, variant, lod, keptBranches, seed);
+
+        if (lod.includeFoliage && settings.foliage.type != TreeFoliageType.None)
+            AddMergedFoliageMass(builder, settings, skeleton, variant, seed + 919);
+    }
+
+    private static void AddMergedFoliageMass(
+        MeshBuilder builder,
+        TreeSettings settings,
+        TreeSkeleton skeleton,
+        TreeGenerationVariant variant,
+        int seed)
+    {
+        if (skeleton.leafPoints.Count == 0)
+            return;
+
+        Vector3 center = Vector3.zero;
+        for (int i = 0; i < skeleton.leafPoints.Count; i++)
+            center += skeleton.leafPoints[i].position;
+
+        center /= skeleton.leafPoints.Count;
+
+        float radius = 0.25f;
+        for (int i = 0; i < skeleton.leafPoints.Count; i++)
+            radius = Mathf.Max(radius, Vector3.Distance(center, skeleton.leafPoints[i].position) + skeleton.leafPoints[i].radius * 0.65f);
+
+        radius *= 0.85f;
+
+        if (settings.foliage.type == TreeFoliageType.CubeCluster)
+        {
+            TreePrimitiveFactory.AddCube(builder, center, Vector3.one * radius * 1.35f, variant.leafColor, Hash01(seed, 7) * 360f);
+        }
+        else if (settings.foliage.type == TreeFoliageType.PineMass)
+        {
+            AddPineMass(builder, center, Vector3.up, radius, variant.leafColor, seed);
+        }
+        else if (settings.foliage.blobNormalMode == TreeNormalMode.Smooth)
+        {
+            AddSmoothStylizedBlob(builder, center, radius, variant.leafColor, seed, Mathf.Max(1, settings.foliage.clusterResolution));
+        }
+        else
+        {
+            AddLowPolyBlob(builder, center, radius, variant.leafColor, seed);
+        }
+    }
+
     private static void AddRoots(
         MeshBuilder builder,
         TreeSettings settings,
         TreeSkeleton skeleton,
         TreeGenerationVariant variant,
+        TreeLODLevelSettings lod,
         int seed)
     {
         bool[] processed = new bool[skeleton.roots.Count];
@@ -93,7 +160,7 @@ public static class TreeMeshBuilder
                 continue;
 
             AddRootFlare(builder, settings, chain[0], variant.trunkColor, seed + i * 43);
-            AddTaperedRootChain(builder, settings, chain, rootColor, seed + i * 31);
+            AddTaperedRootChain(builder, settings, lod, chain, rootColor, seed + i * 31);
         }
     }
 
@@ -117,9 +184,10 @@ public static class TreeMeshBuilder
                 continue;
 
             BranchNode first = chain[0];
-            int radialSegments = first.isTrunk ? lod.trunkRadialSegments : lod.branchRadialSegments;
+            int radialSegments = GetRadialSegmentsForBranch(settings, first, lod);
             float irregularity = first.isTrunk ? settings.trunk.irregularity : settings.trunk.irregularity * 0.35f;
             float twist = settings.trunk.twist * Mathf.Lerp(20f, 70f, first.isTrunk ? 1f : 0.35f);
+            float startSink = !first.isTrunk && settings.branches != null ? first.startRadius * settings.branches.branchSinkAmount : 0f;
 
             AddTaperedBranchChain(
                 builder,
@@ -130,6 +198,8 @@ public static class TreeMeshBuilder
                 true,
                 irregularity,
                 twist,
+                ShouldSmoothBranch(settings, first),
+                startSink,
                 seed + i * 17);
         }
     }
@@ -139,10 +209,18 @@ public static class TreeMeshBuilder
         TreeSettings settings,
         TreeSkeleton skeleton,
         TreeGenerationVariant variant,
+        TreeLODLevelSettings lod,
         bool[] keptBranches,
         int seed)
     {
-        if (settings.trunk.jointBlendRadius <= 1f)
+        if (settings.branches == null || !settings.branches.enableBranchCollars || !lod.useBranchCollars)
+            return;
+
+        if (settings.branches.disableCollarsBelowLOD0 && lod.name != "LOD0")
+            return;
+
+        float blendRadius = Mathf.Max(settings.trunk.jointBlendRadius, settings.branches.collarSize);
+        if (blendRadius <= 1f)
             return;
 
         for (int i = 0; i < skeleton.branches.Count; i++)
@@ -154,11 +232,14 @@ public static class TreeMeshBuilder
             if (branch.isTrunk || branch.parentIndex < 0 || !IsKeptParent(keptBranches, branch.parentIndex))
                 continue;
 
+            if (settings.branches.collarsOnlyForPrimaryBranches && branch.depth > 1)
+                continue;
+
             BranchNode parent = skeleton.branches[branch.parentIndex];
             if (!parent.isTrunk && parent.depth == branch.depth && branch.segmentIndex > 0)
                 continue;
 
-            AddBranchCollar(builder, parent, branch, variant.trunkColor, settings.trunk.jointBlendRadius, seed + i * 53);
+            AddBranchCollar(builder, parent, branch, variant.trunkColor, blendRadius, seed + i * 53);
         }
     }
 
@@ -198,7 +279,7 @@ public static class TreeMeshBuilder
         AddTriangleFacingAway(builder, branch.start, b, c, crown, color);
     }
 
-    private static void AddTaperedRootChain(MeshBuilder builder, TreeSettings settings, List<RootNode> chain, Color color, int seed)
+    private static void AddTaperedRootChain(MeshBuilder builder, TreeSettings settings, TreeLODLevelSettings lod, List<RootNode> chain, Color color, int seed)
     {
         if (chain.Count == 0)
             return;
@@ -224,12 +305,14 @@ public static class TreeMeshBuilder
         AddTaperedBranchChain(
             builder,
             branchLikeChain,
-            Mathf.Max(3, settings.roots.radialSegments),
+            Mathf.Max(3, settings.geometryDetail != null ? Mathf.Min(settings.geometryDetail.rootRadialSegments, lod.rootRadialSegments) : lod.rootRadialSegments),
             color,
             false,
             true,
             settings.trunk.irregularity * 0.45f,
             10f,
+            settings.shading == null || settings.shading.smoothRoots,
+            0f,
             seed);
     }
 
@@ -268,7 +351,10 @@ public static class TreeMeshBuilder
                     break;
                 case TreeFoliageType.LowPolyBlob:
                 default:
-                    AddLowPolyBlob(builder, point.position, radius, color, seed + i * 71);
+                    if (settings.foliage.blobNormalMode == TreeNormalMode.Smooth)
+                        AddSmoothStylizedBlob(builder, point.position, radius, color, seed + i * 71, Mathf.Max(1, settings.foliage.clusterResolution));
+                    else
+                        AddLowPolyBlob(builder, point.position, radius, color, seed + i * 71);
                     break;
             }
 
@@ -300,7 +386,13 @@ public static class TreeMeshBuilder
         if (settings.foliage.type == TreeFoliageType.CubeCluster)
             TreePrimitiveFactory.AddCube(builder, center, Vector3.one * maxDistance, variant.leafColor, Hash01(seed, 7) * 360f);
         else
-            AddLowPolyBlob(builder, center, Mathf.Max(0.25f, maxDistance), variant.leafColor, seed);
+        {
+            float radius = Mathf.Max(0.25f, maxDistance);
+            if (settings.foliage.blobNormalMode == TreeNormalMode.Smooth)
+                AddSmoothStylizedBlob(builder, center, radius, variant.leafColor, seed, Mathf.Max(1, settings.foliage.clusterResolution));
+            else
+                AddLowPolyBlob(builder, center, radius, variant.leafColor, seed);
+        }
     }
 
     private static void AddTaperedBranchChain(
@@ -312,6 +404,8 @@ public static class TreeMeshBuilder
         bool capEnd,
         float irregularity,
         float twistDegrees,
+        bool smoothSides,
+        float startSink,
         int seed)
     {
         if (chain == null || chain.Count == 0)
@@ -324,7 +418,8 @@ public static class TreeMeshBuilder
         Vector3[] axes = new Vector3[ringCount];
         Vector3[][] rings = new Vector3[ringCount][];
 
-        centers[0] = chain[0].start;
+        Vector3 firstAxis = SafeDirection(chain[0].end - chain[0].start, Vector3.up);
+        centers[0] = chain[0].start - firstAxis * Mathf.Max(0f, startSink);
         radii[0] = chain[0].startRadius;
 
         for (int i = 0; i < chain.Count; i++)
@@ -373,7 +468,27 @@ public static class TreeMeshBuilder
             previousAxis = axis;
         }
 
-        for (int ring = 0; ring < ringCount - 1; ring++)
+        if (smoothSides)
+            AddSmoothTubeSides(builder, centers, rings, radialSegments, color);
+        else
+            AddFacetedTubeSides(builder, centers, axes, rings, radialSegments, color);
+
+        if (capStart)
+            AddRingCap(builder, centers[0], rings[0], -axes[0], color);
+
+        if (capEnd)
+            AddRingCap(builder, centers[ringCount - 1], rings[ringCount - 1], axes[ringCount - 1], color);
+    }
+
+    private static void AddFacetedTubeSides(
+        MeshBuilder builder,
+        Vector3[] centers,
+        Vector3[] axes,
+        Vector3[][] rings,
+        int radialSegments,
+        Color color)
+    {
+        for (int ring = 0; ring < rings.Length - 1; ring++)
         {
             Vector3 segmentAxis = SafeDirection(centers[ring + 1] - centers[ring], axes[ring]);
             for (int side = 0; side < radialSegments; side++)
@@ -382,12 +497,68 @@ public static class TreeMeshBuilder
                 AddTubeSideQuad(builder, centers[ring], segmentAxis, rings[ring][side], rings[ring][next], rings[ring + 1][next], rings[ring + 1][side], color);
             }
         }
+    }
 
-        if (capStart)
-            AddRingCap(builder, centers[0], rings[0], -axes[0], color);
+    private static void AddSmoothTubeSides(
+        MeshBuilder builder,
+        Vector3[] centers,
+        Vector3[][] rings,
+        int radialSegments,
+        Color color)
+    {
+        int[][] indices = new int[rings.Length][];
+        for (int ring = 0; ring < rings.Length; ring++)
+        {
+            indices[ring] = new int[radialSegments];
+            for (int side = 0; side < radialSegments; side++)
+            {
+                Vector3 normal = SafeDirection(rings[ring][side] - centers[ring], Vector3.up);
+                indices[ring][side] = builder.AddVertex(rings[ring][side], normal, color);
+            }
+        }
 
-        if (capEnd)
-            AddRingCap(builder, centers[ringCount - 1], rings[ringCount - 1], axes[ringCount - 1], color);
+        for (int ring = 0; ring < rings.Length - 1; ring++)
+        {
+            Vector3 segmentAxis = SafeDirection(centers[ring + 1] - centers[ring], Vector3.up);
+            for (int side = 0; side < radialSegments; side++)
+            {
+                int next = (side + 1) % radialSegments;
+                Vector3 faceCenter = (rings[ring][side] + rings[ring][next] + rings[ring + 1][next] + rings[ring + 1][side]) * 0.25f;
+                Vector3 closestAxisPoint = centers[ring] + segmentAxis * Vector3.Dot(faceCenter - centers[ring], segmentAxis);
+                Vector3 expectedNormal = faceCenter - closestAxisPoint;
+
+                AddIndexedQuadFacingNormal(
+                    builder,
+                    indices[ring][side],
+                    indices[ring][next],
+                    indices[ring + 1][next],
+                    indices[ring + 1][side],
+                    rings[ring][side],
+                    rings[ring][next],
+                    rings[ring + 1][next],
+                    rings[ring + 1][side],
+                    expectedNormal);
+            }
+        }
+    }
+
+    private static void AddIndexedQuadFacingNormal(
+        MeshBuilder builder,
+        int ia,
+        int ib,
+        int ic,
+        int id,
+        Vector3 a,
+        Vector3 b,
+        Vector3 c,
+        Vector3 d,
+        Vector3 expectedNormal)
+    {
+        Vector3 normal = Vector3.Cross(b - a, c - a);
+        if (expectedNormal.sqrMagnitude > 0.000001f && Vector3.Dot(normal, expectedNormal) < 0f)
+            builder.AddQuadIndices(ia, id, ic, ib);
+        else
+            builder.AddQuadIndices(ia, ib, ic, id);
     }
 
     private static Vector3[] BuildRing(
@@ -537,6 +708,68 @@ public static class TreeMeshBuilder
         {
             Vector3 offset = rotation * new Vector3(radius * 0.35f, radius * 0.1f, -radius * 0.22f);
             AddLowPolyBlobCore(builder, center + offset, radius * 0.62f, color, seed + 97);
+        }
+    }
+
+    private static void AddSmoothStylizedBlob(MeshBuilder builder, Vector3 center, float radius, Color color, int seed, int resolution)
+    {
+        resolution = Mathf.Clamp(resolution, 1, 4);
+        int verticalSegments = 3 + resolution;
+        int radialSegments = 6 + resolution * 2;
+
+        Vector3 scale = new Vector3(
+            radius * Mathf.Lerp(0.82f, 1.25f, Hash01(seed, 11)),
+            radius * Mathf.Lerp(0.75f, 1.35f, Hash01(seed, 13)),
+            radius * Mathf.Lerp(0.82f, 1.25f, Hash01(seed, 17)));
+        Quaternion rotation = Quaternion.Euler(Hash01(seed, 19) * 35f, Hash01(seed, 23) * 360f, Hash01(seed, 29) * 25f);
+
+        int[,] indices = new int[verticalSegments + 1, radialSegments];
+        Vector3[,] positions = new Vector3[verticalSegments + 1, radialSegments];
+
+        for (int y = 0; y <= verticalSegments; y++)
+        {
+            float v = y / (float)verticalSegments;
+            float phi = v * Mathf.PI;
+            float localY = Mathf.Cos(phi);
+            float planar = Mathf.Sin(phi);
+
+            for (int x = 0; x < radialSegments; x++)
+            {
+                float u = x / (float)radialSegments;
+                float theta = u * Mathf.PI * 2f;
+                Vector3 localNormal = new Vector3(Mathf.Cos(theta) * planar, localY, Mathf.Sin(theta) * planar);
+                Vector3 localPosition = new Vector3(localNormal.x * scale.x, localNormal.y * scale.y, localNormal.z * scale.z);
+                float facetedPulse = 1f + (Hash01(seed + y * 97 + x * 13, 31) * 2f - 1f) * 0.035f;
+                Vector3 position = center + rotation * (localPosition * facetedPulse);
+
+                positions[y, x] = position;
+                indices[y, x] = builder.AddVertex(position, rotation * localNormal, color);
+            }
+        }
+
+        for (int y = 0; y < verticalSegments; y++)
+        {
+            for (int x = 0; x < radialSegments; x++)
+            {
+                int next = (x + 1) % radialSegments;
+                AddIndexedQuadFacingNormal(
+                    builder,
+                    indices[y, x],
+                    indices[y, next],
+                    indices[y + 1, next],
+                    indices[y + 1, x],
+                    positions[y, x],
+                    positions[y, next],
+                    positions[y + 1, next],
+                    positions[y + 1, x],
+                    ((positions[y, x] + positions[y, next] + positions[y + 1, next] + positions[y + 1, x]) * 0.25f) - center);
+            }
+        }
+
+        if (resolution > 1 && Hash01(seed, 37) > 0.55f)
+        {
+            Vector3 offset = rotation * new Vector3(radius * 0.28f, radius * 0.08f, -radius * 0.2f);
+            AddSmoothStylizedBlob(builder, center + offset, radius * 0.48f, color, seed + 97, resolution - 1);
         }
     }
 
@@ -765,6 +998,50 @@ public static class TreeMeshBuilder
             return fallback.normalized;
 
         return Vector3.up;
+    }
+
+    private static int GetRadialSegmentsForBranch(TreeSettings settings, BranchNode branch, TreeLODLevelSettings lod)
+    {
+        TreeGeometryDetailSettings detail = settings.geometryDetail;
+        int baseSegments;
+        int lodSegments;
+
+        if (branch.isTrunk)
+        {
+            baseSegments = detail != null ? detail.trunkRadialSegments : settings.trunk.radialSegments;
+            lodSegments = lod.trunkRadialSegments;
+        }
+        else if (branch.depth <= 1)
+        {
+            baseSegments = detail != null ? detail.primaryBranchRadialSegments : lod.branchRadialSegments;
+            lodSegments = lod.branchRadialSegments;
+        }
+        else if (branch.depth == 2)
+        {
+            baseSegments = detail != null ? detail.secondaryBranchRadialSegments : lod.secondaryBranchRadialSegments;
+            lodSegments = lod.secondaryBranchRadialSegments;
+        }
+        else
+        {
+            baseSegments = detail != null ? detail.twigRadialSegments : lod.twigRadialSegments;
+            lodSegments = lod.twigRadialSegments;
+        }
+
+        return Mathf.Max(3, Mathf.Min(baseSegments, lodSegments));
+    }
+
+    private static bool ShouldSmoothBranch(TreeSettings settings, BranchNode branch)
+    {
+        if (settings.shading == null || settings.shading.barkNormalMode != TreeNormalMode.Smooth)
+            return false;
+
+        if (branch.isTrunk)
+            return true;
+
+        if (branch.depth <= 1)
+            return settings.shading.smoothPrimaryBranches;
+
+        return settings.detailProfile == TreeDetailProfile.Mid;
     }
 
     private static bool[] BuildKeptBranchLookup(TreeSkeleton skeleton, TreeLODLevelSettings lod, int seed)

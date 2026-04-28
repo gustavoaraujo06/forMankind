@@ -21,3 +21,17 @@ public enum TreeFoliageType
     PineMass,
     None
 }
+
+public enum TreeNormalMode
+{
+    Flat,
+    Smooth,
+    Faceted
+}
+
+public enum TreeDetailProfile
+{
+    Low,
+    Hybrid,
+    Mid
+}

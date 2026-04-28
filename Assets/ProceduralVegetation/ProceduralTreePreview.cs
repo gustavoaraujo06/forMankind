@@ -12,6 +12,7 @@ public class ProceduralTreePreview : MonoBehaviour
     public bool regenerateOnValidate = true;
     public bool generateLODGroup;
     [Min(0)] public int previewLOD;
+    public bool logMeshStatistics = true;
     public Material material;
 
     private readonly List<Mesh> generatedMeshes = new List<Mesh>();
@@ -51,6 +52,7 @@ public class ProceduralTreePreview : MonoBehaviour
         {
             Mesh[] lodMeshes = ProceduralTreeGenerator.GenerateLODMeshes(activeSettings, seed);
             generatedMeshes.AddRange(lodMeshes);
+            LogMeshStatistics(activeSettings, lodMeshes);
             meshFilter.sharedMesh = null;
             meshRenderer.enabled = false;
             BuildLODGroup(activeSettings, lodMeshes);
@@ -59,6 +61,7 @@ public class ProceduralTreePreview : MonoBehaviour
         {
             Mesh[] lodMeshes = ProceduralTreeGenerator.GenerateLODMeshes(activeSettings, seed);
             generatedMeshes.AddRange(lodMeshes);
+            LogMeshStatistics(activeSettings, lodMeshes);
             int lodIndex = Mathf.Clamp(previewLOD, 0, generatedMeshes.Count - 1);
             meshFilter.sharedMesh = generatedMeshes[lodIndex];
             meshRenderer.enabled = true;
@@ -131,6 +134,43 @@ public class ProceduralTreePreview : MonoBehaviour
         index = Mathf.Clamp(index, 0, activeSettings.lod.levels.Length - 1);
         TreeLODLevelSettings level = activeSettings.lod.levels[index];
         return level != null ? level.screenRelativeTransitionHeight : Mathf.Lerp(0.55f, 0.04f, index / 3f);
+    }
+
+    private void LogMeshStatistics(TreeSettings activeSettings, Mesh[] lodMeshes)
+    {
+        if (!logMeshStatistics || lodMeshes == null)
+            return;
+
+        for (int i = 0; i < lodMeshes.Length; i++)
+        {
+            Mesh mesh = lodMeshes[i];
+            if (mesh == null)
+                continue;
+
+            TreeLODLevelSettings level = GetLODSettings(activeSettings, i);
+            int triangleCount = mesh.triangles.Length / 3;
+            int vertexCount = mesh.vertexCount;
+            string lodName = level != null ? level.name : $"LOD{i}";
+
+            if (level != null && level.maxTriangleBudget > 0 && triangleCount > level.maxTriangleBudget)
+            {
+                Debug.LogWarning(
+                    $"{name} generated {lodName} over budget: {triangleCount} triangles / {vertexCount} vertices. Budget: {level.maxTriangleBudget} triangles.",
+                    this);
+            }
+            else
+            {
+                Debug.Log($"{name} generated {lodName}: {triangleCount} triangles / {vertexCount} vertices.", this);
+            }
+        }
+    }
+
+    private TreeLODLevelSettings GetLODSettings(TreeSettings activeSettings, int index)
+    {
+        if (activeSettings == null || activeSettings.lod == null || activeSettings.lod.levels == null || activeSettings.lod.levels.Length == 0)
+            return null;
+
+        return activeSettings.lod.levels[Mathf.Clamp(index, 0, activeSettings.lod.levels.Length - 1)];
     }
 
     private Material ResolveMaterial(MeshRenderer meshRenderer)

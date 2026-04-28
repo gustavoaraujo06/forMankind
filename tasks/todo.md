@@ -142,3 +142,24 @@
 - Embedded root starts slightly into the trunk base, blended root color toward trunk color, and added root flare lobes so exposed roots visually grow from the base.
 - Tuned pine presets to keep root flare minimal while broadleaf and alien variants retain stronger root grounding.
 - Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+
+# Hybrid Stylized Tree Upgrade
+
+- [x] Inspect the existing skeleton-first tree generator and mesh builders.
+- [x] Add hybrid detail, shading, LOD, and editor-generation settings.
+- [x] Add shared-vertex mesh support for smooth mid-poly bark and foliage normals.
+- [x] Wire adaptive radial resolution by trunk, primary branch, secondary branch, twig, and root.
+- [x] Keep broadleaf branch collars enabled by default and disable them below LOD0.
+- [x] Add smooth stylized broadleaf blob foliage support.
+- [x] Add very simple geometric silhouette handling for LOD3.
+- [x] Verify C# compilation or Unity build where possible.
+
+## Hybrid Stylized Tree Upgrade Review
+
+- Added hybrid detail, shading, and editor-generation setting groups to the existing `TreeSettings` asset without replacing the current ScriptableObject type.
+- Upgraded default LOD radial budgets to hybrid values and made LOD3 use simple geometric silhouettes instead of billboard impostors.
+- Added shared-vertex mesh support and smooth normal generation for mid-poly trunks, primary branches, roots, and smooth stylized blob foliage.
+- Added adaptive branch radial selection for trunk, primary branch, secondary branch, twig, and root geometry.
+- Kept broadleaf branch collars enabled by default for LOD0 primary branches and added branch sink/collar controls.
+- Added editor preview mesh statistics and triangle-budget warnings.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.

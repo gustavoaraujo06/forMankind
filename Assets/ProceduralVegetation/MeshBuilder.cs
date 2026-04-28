@@ -11,6 +11,33 @@ public sealed class MeshBuilder
 
     public int VertexCount => vertices.Count;
 
+    public int TriangleCount => triangles.Count / 3;
+
+    public int AddVertex(Vector3 vertex, Vector3 normal, Color color)
+    {
+        int index = vertices.Count;
+        vertices.Add(vertex);
+        normals.Add(normal.sqrMagnitude > 0.000001f ? normal.normalized : Vector3.up);
+        colors.Add(color);
+        return index;
+    }
+
+    public void AddTriangleIndices(int a, int b, int c)
+    {
+        if (a == b || b == c || c == a)
+            return;
+
+        triangles.Add(a);
+        triangles.Add(b);
+        triangles.Add(c);
+    }
+
+    public void AddQuadIndices(int a, int b, int c, int d)
+    {
+        AddTriangleIndices(a, b, c);
+        AddTriangleIndices(a, c, d);
+    }
+
     public void AddTriangle(Vector3 a, Vector3 b, Vector3 c, Color color)
     {
         Vector3 normal = Vector3.Cross(b - a, c - a);

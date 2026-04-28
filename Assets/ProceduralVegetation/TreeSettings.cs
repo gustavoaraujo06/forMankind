@@ -47,6 +47,12 @@ public class TreeSettings : ScriptableObject
     [Header("Structural Foliage")]
     public TreeFoliageSettings foliage = new TreeFoliageSettings();
 
+    [Header("Hybrid Detail")]
+    public TreeDetailProfile detailProfile = TreeDetailProfile.Hybrid;
+    public TreeGeometryDetailSettings geometryDetail = new TreeGeometryDetailSettings();
+    public TreeShadingSettings shading = new TreeShadingSettings();
+    public TreeGenerationSettings generation = new TreeGenerationSettings();
+
     [Header("LOD")]
     public TreeLODSettings lod = new TreeLODSettings();
 
@@ -73,6 +79,10 @@ public class TreeSettings : ScriptableObject
         branches = new TreeBranchSettings();
         roots = new TreeRootSettings();
         foliage = new TreeFoliageSettings();
+        detailProfile = TreeDetailProfile.Hybrid;
+        geometryDetail = new TreeGeometryDetailSettings();
+        shading = new TreeShadingSettings();
+        generation = new TreeGenerationSettings();
         lod = new TreeLODSettings();
         variation = new TreeVariationSettings();
 
@@ -118,7 +128,7 @@ public class TreeSettings : ScriptableObject
         trunk.baseRadiusRange = new Vector2(0.18f, 0.32f);
         trunk.topRadiusScale = 0.18f;
         trunk.segmentCount = 8;
-        trunk.radialSegments = 6;
+        trunk.radialSegments = 12;
         trunk.curvature = 0.08f;
         trunk.lean = 0.04f;
         trunk.jointBlendRadius = 1.04f;
@@ -132,6 +142,12 @@ public class TreeSettings : ScriptableObject
         branches.gravity = 0.36f;
         branches.upwardBias = 0.02f;
         branches.directionJitter = 0.12f;
+        branches.enableBranchCollars = false;
+        geometryDetail.trunkRadialSegments = 12;
+        geometryDetail.primaryBranchRadialSegments = 8;
+        geometryDetail.secondaryBranchRadialSegments = 5;
+        geometryDetail.twigRadialSegments = 3;
+        geometryDetail.rootRadialSegments = 6;
         roots.countRange = new Vector2Int(0, 3);
         roots.lengthRange = new Vector2(0.25f, 0.7f);
         roots.baseFlareMultiplier = 1.08f;
@@ -151,6 +167,7 @@ public class TreeSettings : ScriptableObject
         trunk.heightRange = new Vector2(2.6f, 4.1f);
         trunk.baseRadiusRange = new Vector2(0.2f, 0.38f);
         trunk.segmentCount = 5;
+        trunk.radialSegments = 10;
         trunk.curvature = 0.1f;
         trunk.jointBlendRadius = 1.08f;
         branches.primaryBranchCountRange = new Vector2Int(5, 8);
@@ -159,6 +176,10 @@ public class TreeSettings : ScriptableObject
         branches.lengthRange = new Vector2(0.75f, 1.7f);
         branches.angleRange = new Vector2(38f, 68f);
         branches.upwardBias = 0.18f;
+        geometryDetail.trunkRadialSegments = 10;
+        geometryDetail.primaryBranchRadialSegments = 8;
+        geometryDetail.secondaryBranchRadialSegments = 5;
+        geometryDetail.twigRadialSegments = 3;
         roots.countRange = new Vector2Int(2, 5);
         roots.flareWidth = 0.9f;
         roots.flareHeight = 0.08f;
@@ -174,6 +195,7 @@ public class TreeSettings : ScriptableObject
         trunk.baseRadiusRange = new Vector2(0.32f, 0.58f);
         trunk.topRadiusScale = 0.12f;
         trunk.segmentCount = 7;
+        trunk.radialSegments = 12;
         trunk.curvature = 0.22f;
         trunk.lean = 0.12f;
         trunk.irregularity = 0.1f;
@@ -190,12 +212,24 @@ public class TreeSettings : ScriptableObject
         branches.gravity = 0.08f;
         branches.upwardBias = 0.28f;
         branches.directionJitter = 0.25f;
+        branches.enableBranchCollars = true;
+        branches.collarsOnlyForPrimaryBranches = true;
+        branches.disableCollarsBelowLOD0 = true;
+        branches.collarSize = 1.18f;
+        branches.branchSinkAmount = 0.08f;
+        geometryDetail.trunkRadialSegments = 12;
+        geometryDetail.primaryBranchRadialSegments = 10;
+        geometryDetail.secondaryBranchRadialSegments = 7;
+        geometryDetail.twigRadialSegments = 4;
+        geometryDetail.rootRadialSegments = 8;
         roots.countRange = new Vector2Int(4, 8);
         roots.lengthRange = new Vector2(0.75f, 1.7f);
         roots.thicknessRange = new Vector2(0.11f, 0.23f);
         roots.flareWidth = 1.45f;
         roots.flareHeight = 0.15f;
         foliage.type = TreeFoliageType.LowPolyBlob;
+        foliage.blobNormalMode = TreeNormalMode.Smooth;
+        foliage.clusterResolution = 2;
         foliage.density = 0.86f;
         foliage.minBranchDepth = 2;
         foliage.clusterRadiusRange = new Vector2(0.42f, 0.85f);
@@ -209,6 +243,7 @@ public class TreeSettings : ScriptableObject
         trunk.baseRadiusRange = new Vector2(0.22f, 0.42f);
         trunk.topRadiusScale = 0.08f;
         trunk.segmentCount = 9;
+        trunk.radialSegments = 11;
         trunk.curvature = 0.35f;
         trunk.lean = 0.18f;
         trunk.twist = 0.35f;
@@ -225,6 +260,12 @@ public class TreeSettings : ScriptableObject
         branches.upwardBias = 0.12f;
         branches.directionJitter = 0.38f;
         branches.missingBranchChance = 0.28f;
+        branches.enableBranchCollars = true;
+        branches.collarsOnlyForPrimaryBranches = false;
+        geometryDetail.trunkRadialSegments = 11;
+        geometryDetail.primaryBranchRadialSegments = 8;
+        geometryDetail.secondaryBranchRadialSegments = 5;
+        geometryDetail.twigRadialSegments = 3;
         roots.countRange = new Vector2Int(2, 5);
         roots.lengthRange = new Vector2(0.45f, 1.1f);
         roots.flareWidth = 1.0f;
@@ -239,6 +280,7 @@ public class TreeSettings : ScriptableObject
         trunk.heightRange = new Vector2(1.0f, 2.0f);
         trunk.baseRadiusRange = new Vector2(0.12f, 0.24f);
         trunk.segmentCount = 4;
+        trunk.radialSegments = 8;
         trunk.curvature = 0.24f;
         trunk.lean = 0.16f;
         trunk.jointBlendRadius = 1.08f;
@@ -254,6 +296,7 @@ public class TreeSettings : ScriptableObject
         roots.flareWidth = 0.45f;
         roots.flareHeight = 0.04f;
         foliage.type = TreeFoliageType.LowPolyBlob;
+        foliage.blobNormalMode = TreeNormalMode.Smooth;
         foliage.density = 0.96f;
         foliage.minBranchDepth = 1;
         foliage.clusterRadiusRange = new Vector2(0.32f, 0.62f);
@@ -265,6 +308,7 @@ public class TreeSettings : ScriptableObject
         trunk.heightRange = new Vector2(3.4f, 6.4f);
         trunk.baseRadiusRange = new Vector2(0.28f, 0.55f);
         trunk.segmentCount = 9;
+        trunk.radialSegments = 12;
         trunk.curvature = 0.5f;
         trunk.lean = 0.25f;
         trunk.twist = 0.45f;
@@ -279,6 +323,13 @@ public class TreeSettings : ScriptableObject
         branches.gravity = -0.06f;
         branches.upwardBias = 0.38f;
         branches.directionJitter = 0.36f;
+        branches.enableBranchCollars = true;
+        branches.collarsOnlyForPrimaryBranches = false;
+        geometryDetail.trunkRadialSegments = 12;
+        geometryDetail.primaryBranchRadialSegments = 10;
+        geometryDetail.secondaryBranchRadialSegments = 7;
+        geometryDetail.twigRadialSegments = 4;
+        geometryDetail.rootRadialSegments = 10;
         roots.countRange = new Vector2Int(5, 10);
         roots.lengthRange = new Vector2(0.9f, 2.2f);
         roots.thicknessRange = new Vector2(0.14f, 0.32f);
@@ -286,6 +337,7 @@ public class TreeSettings : ScriptableObject
         roots.flareWidth = 1.9f;
         roots.flareHeight = 0.22f;
         foliage.type = TreeFoliageType.LowPolyBlob;
+        foliage.blobNormalMode = TreeNormalMode.Smooth;
         foliage.density = 0.82f;
         foliage.clusterRadiusRange = new Vector2(0.45f, 1.05f);
         leafColor = new Color(0.42f, 0.14f, 0.75f, 1f);
@@ -300,7 +352,7 @@ public class TreeTrunkSettings
     public Vector2 baseRadiusRange = new Vector2(0.22f, 0.42f);
     [Range(0.02f, 0.8f)] public float topRadiusScale = 0.16f;
     [Range(2, 16)] public int segmentCount = 7;
-    [Range(3, 10)] public int radialSegments = 6;
+    [Range(3, 14)] public int radialSegments = 12;
     [Range(0f, 1f)] public float curvature = 0.18f;
     [Range(0f, 0.6f)] public float lean = 0.08f;
     [Range(0f, 1f)] public float twist = 0.08f;
@@ -326,6 +378,11 @@ public class TreeBranchSettings
     [Range(0f, 0.8f)] public float upwardBias = 0.2f;
     [Range(0f, 0.8f)] public float directionJitter = 0.2f;
     [Range(0f, 0.8f)] public float missingBranchChance = 0.08f;
+    public bool enableBranchCollars = true;
+    public bool collarsOnlyForPrimaryBranches = true;
+    public bool disableCollarsBelowLOD0 = true;
+    [Range(0f, 0.3f)] public float branchSinkAmount = 0.08f;
+    [Range(1f, 1.8f)] public float collarSize = 1.18f;
 }
 
 [Serializable]
@@ -339,7 +396,7 @@ public class TreeRootSettings
     [Range(0f, 1f)] public float downwardBias = 0.24f;
     [Range(0f, 1f)] public float curvature = 0.18f;
     [Range(1f, 2.5f)] public float baseFlareMultiplier = 1.35f;
-    [Range(3, 8)] public int radialSegments = 5;
+    [Range(3, 10)] public int radialSegments = 8;
     [Range(1, 5)] public int segmentsPerRoot = 2;
     [Range(0f, 0.4f)] public float embedDistance = 0.06f;
     [Range(0f, 2.5f)] public float flareWidth = 1.35f;
@@ -350,6 +407,8 @@ public class TreeRootSettings
 public class TreeFoliageSettings
 {
     public TreeFoliageType type = TreeFoliageType.LowPolyBlob;
+    public TreeNormalMode blobNormalMode = TreeNormalMode.Faceted;
+    [Range(1, 4)] public int clusterResolution = 2;
     [Range(0f, 1f)] public float density = 0.85f;
     [Range(0, 5)] public int minBranchDepth = 2;
     public Vector2 clusterRadiusRange = new Vector2(0.35f, 0.75f);
@@ -357,6 +416,42 @@ public class TreeFoliageSettings
     [Range(0f, 0.8f)] public float positionJitter = 0.16f;
     [Range(0f, 0.8f)] public float scaleJitter = 0.22f;
     [Range(0f, 1f)] public float interiorPointChance = 0.2f;
+}
+
+[Serializable]
+public class TreeGeometryDetailSettings
+{
+    [Range(3, 14)] public int trunkRadialSegments = 12;
+    [Range(3, 12)] public int primaryBranchRadialSegments = 10;
+    [Range(3, 8)] public int secondaryBranchRadialSegments = 6;
+    [Range(3, 5)] public int twigRadialSegments = 4;
+    [Range(3, 10)] public int rootRadialSegments = 8;
+
+    [Range(2, 16)] public int trunkLengthSegments = 8;
+    [Range(1, 8)] public int primaryBranchCurveSegments = 5;
+    [Range(1, 6)] public int secondaryBranchCurveSegments = 3;
+    [Range(1, 3)] public int twigCurveSegments = 1;
+    [Range(1, 6)] public int rootCurveSegments = 4;
+
+    [Range(0.1f, 1f)] public float lod1ResolutionMultiplier = 0.65f;
+    [Range(0.1f, 1f)] public float lod2ResolutionMultiplier = 0.4f;
+    [Range(0.05f, 1f)] public float lod3ResolutionMultiplier = 0.15f;
+}
+
+[Serializable]
+public class TreeShadingSettings
+{
+    public TreeNormalMode barkNormalMode = TreeNormalMode.Smooth;
+    public TreeNormalMode foliageNormalMode = TreeNormalMode.Faceted;
+    public bool smoothPrimaryBranches = true;
+    public bool smoothRoots = true;
+}
+
+[Serializable]
+public class TreeGenerationSettings
+{
+    public bool generateInEditorOnly = true;
+    public bool allowRuntimeGeneration;
 }
 
 [Serializable]
@@ -373,10 +468,10 @@ public class TreeLODSettings
 {
     public TreeLODLevelSettings[] levels =
     {
-        new TreeLODLevelSettings("LOD0", 0.55f, 5, 1f, 1f, 6, 5, true, true),
-        new TreeLODLevelSettings("LOD1", 0.28f, 3, 0.72f, 0.65f, 5, 4, true, true),
-        new TreeLODLevelSettings("LOD2", 0.12f, 1, 0.38f, 0.35f, 4, 3, false, false),
-        new TreeLODLevelSettings("LOD3", 0.04f, 0, 0.18f, 0.18f, 3, 3, false, false)
+        new TreeLODLevelSettings("LOD0", 0.55f, 5, 1f, 1f, 12, 10, true, true, 8, 7, 4, false, true, true, 6000),
+        new TreeLODLevelSettings("LOD1", 0.28f, 3, 0.72f, 0.65f, 8, 7, true, true, 6, 5, 3, false, true, true, 3000),
+        new TreeLODLevelSettings("LOD2", 0.12f, 1, 0.38f, 0.35f, 5, 4, false, false, 4, 4, 3, false, false, true, 900),
+        new TreeLODLevelSettings("LOD3", 0.04f, 0, 0.18f, 0.05f, 4, 3, false, false, 3, 3, 3, true, false, true, 200)
     };
 }
 
@@ -388,10 +483,17 @@ public class TreeLODLevelSettings
     [Range(0, 5)] public int maxBranchDepth = 5;
     [Range(0f, 1f)] public float branchKeepRatio = 1f;
     [Range(0f, 1f)] public float foliageKeepRatio = 1f;
-    [Range(3, 10)] public int trunkRadialSegments = 6;
-    [Range(3, 8)] public int branchRadialSegments = 5;
+    [Range(3, 14)] public int trunkRadialSegments = 12;
+    [Range(3, 12)] public int branchRadialSegments = 10;
+    [Range(3, 10)] public int rootRadialSegments = 8;
+    [Range(3, 8)] public int secondaryBranchRadialSegments = 6;
+    [Range(3, 5)] public int twigRadialSegments = 4;
     public bool includeRoots = true;
     public bool includeSmallBranches = true;
+    public bool useGeometricSilhouette;
+    public bool useBranchCollars = true;
+    public bool includeFoliage = true;
+    [Min(0)] public int maxTriangleBudget = 6000;
 
     public TreeLODLevelSettings()
     {
@@ -407,6 +509,43 @@ public class TreeLODLevelSettings
         int branchRadialSegments,
         bool includeRoots,
         bool includeSmallBranches)
+        : this(
+            name,
+            screenRelativeTransitionHeight,
+            maxBranchDepth,
+            branchKeepRatio,
+            foliageKeepRatio,
+            trunkRadialSegments,
+            branchRadialSegments,
+            includeRoots,
+            includeSmallBranches,
+            branchRadialSegments,
+            branchRadialSegments,
+            3,
+            false,
+            true,
+            true,
+            6000)
+    {
+    }
+
+    public TreeLODLevelSettings(
+        string name,
+        float screenRelativeTransitionHeight,
+        int maxBranchDepth,
+        float branchKeepRatio,
+        float foliageKeepRatio,
+        int trunkRadialSegments,
+        int branchRadialSegments,
+        bool includeRoots,
+        bool includeSmallBranches,
+        int rootRadialSegments,
+        int secondaryBranchRadialSegments,
+        int twigRadialSegments,
+        bool useGeometricSilhouette,
+        bool useBranchCollars,
+        bool includeFoliage,
+        int maxTriangleBudget)
     {
         this.name = name;
         this.screenRelativeTransitionHeight = screenRelativeTransitionHeight;
@@ -417,5 +556,12 @@ public class TreeLODLevelSettings
         this.branchRadialSegments = branchRadialSegments;
         this.includeRoots = includeRoots;
         this.includeSmallBranches = includeSmallBranches;
+        this.rootRadialSegments = rootRadialSegments;
+        this.secondaryBranchRadialSegments = secondaryBranchRadialSegments;
+        this.twigRadialSegments = twigRadialSegments;
+        this.useGeometricSilhouette = useGeometricSilhouette;
+        this.useBranchCollars = useBranchCollars;
+        this.includeFoliage = includeFoliage;
+        this.maxTriangleBudget = maxTriangleBudget;
     }
 }

@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 637919bdb0c79924297f604d9c428282, type: 3}
+  m_Name: Veg Settings Test
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSettings
+  vegetationSeedOffset: 24017
+  chunksPerFace: 6
+  samplesPerChunkAxis: 12
+  maxTreesTotal: 12000
+  maxTreesPerChunk: 160
+  forestNoiseScale: 3.25
+  detailNoiseScale: 28
+  densityThreshold: 0.04
+  normalSampleStep: 0.0025
+  surfaceOffset: 0.08
+  globalScaleMultiplier: 2.8
+  lod0Distance: 120
+  lod1Distance: 280
+  lod2Distance: 600
+  treeMaterial: {fileID: 0}
+  castShadows: 1
+  receiveShadows: 1
+  rules:
+  - {fileID: 11400000, guid: a7d8f2b3c6e947a4892d1c3f05b6a101, type: 2}
+  - {fileID: 11400000, guid: b4f39e217c6d4d2ebf7157a37e7a1d02, type: 2}
+  - {fileID: 11400000, guid: c216d7b6de564e24806b7f5f72d0e103, type: 2}
+  - {fileID: 11400000, guid: d07161d15b8948a5a08f728e2e1f8104, type: 2}

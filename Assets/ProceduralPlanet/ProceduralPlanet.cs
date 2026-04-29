@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Stopwatch = System.Diagnostics.Stopwatch;
 using UnityEngine;
@@ -14,6 +15,12 @@ public class ProceduralPlanet : MonoBehaviour
     private const string WaterMaterialShaderName = "ForMankind/Procedural Planet Water";
 
     public PlanetSettings settings;
+
+    public event Action<ProceduralPlanet> Generated;
+    public event Action<ProceduralPlanet> Cleared;
+
+    public IReadOnlyList<PlanetFace> Faces => faces;
+    public Transform GeneratedRoot => generatedRoot;
 
     [SerializeField, HideInInspector]
     private Transform generatedRoot;
@@ -78,6 +85,8 @@ public class ProceduralPlanet : MonoBehaviour
             waterGenerated,
             colliderMilliseconds,
             wiringMilliseconds);
+
+        Generated?.Invoke(this);
     }
 
     [ContextMenu("Clear Planet")]
@@ -98,6 +107,7 @@ public class ProceduralPlanet : MonoBehaviour
         DestroyGeneratedAssets();
         DestroyGeneratedObject(generatedRoot.gameObject);
         generatedRoot = null;
+        Cleared?.Invoke(this);
     }
 
     [ContextMenu("Regenerate Planet")]
@@ -360,7 +370,7 @@ public class ProceduralPlanet : MonoBehaviour
         }
     }
 
-    private void DestroyGeneratedObject(Object objectToDestroy)
+    private void DestroyGeneratedObject(UnityEngine.Object objectToDestroy)
     {
         if (Application.isPlaying)
             Destroy(objectToDestroy);

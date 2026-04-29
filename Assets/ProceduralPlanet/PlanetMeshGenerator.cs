@@ -309,11 +309,11 @@ public class PlanetMeshGenerator
         if (!sample.IsLand)
             return Color.Lerp(settings.deepOceanColor, settings.shallowOceanColor, sample.Coast01);
 
-        float beachMask = 1f - Smooth01(0.02f, 0.12f, sample.LandHeight01);
+        float beachMask = 1f - Smooth01(0.005f, 0.055f, sample.LandHeight01);
         float warmDryMask = sample.Temperature01 * (1f - sample.Moisture01);
         Color lowland = Color.Lerp(settings.dryLowlandColor, settings.wetLowlandColor, sample.Moisture01);
-        lowland = Color.Lerp(lowland, settings.lowlandColor, sample.PlainMask * 0.35f);
-        lowland = Color.Lerp(lowland, settings.dryLowlandColor, warmDryMask * 0.45f);
+        lowland = Color.Lerp(lowland, settings.lowlandColor, sample.PlainMask * 0.62f);
+        lowland = Color.Lerp(lowland, settings.dryLowlandColor, warmDryMask * 0.18f);
 
         Color color = Color.Lerp(settings.beachColor, lowland, 1f - beachMask);
         color = Color.Lerp(color, settings.plateauColor, sample.PlateauMask * 0.75f);

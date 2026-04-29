@@ -55,11 +55,11 @@ MonoBehaviour:
   terrainMaterial: {fileID: 0}
   deepOceanColor: {r: 0.015, g: 0.04, b: 0.28, a: 1}
   shallowOceanColor: {r: 0.02, g: 0.78, b: 0.9, a: 1}
-  beachColor: {r: 1, g: 0.82, b: 0.22, a: 1}
-  lowlandColor: {r: 0.12, g: 0.95, b: 0.23, a: 1}
-  dryLowlandColor: {r: 1, g: 0.58, b: 0.1, a: 1}
-  wetLowlandColor: {r: 0.02, g: 0.78, b: 0.34, a: 1}
-  plateauColor: {r: 0.68, g: 0.24, b: 0.95, a: 1}
+  beachColor: {r: 0.86, g: 0.75, b: 0.43, a: 1}
+  lowlandColor: {r: 0.09, g: 0.86, b: 0.2, a: 1}
+  dryLowlandColor: {r: 0.34, g: 0.68, b: 0.18, a: 1}
+  wetLowlandColor: {r: 0.02, g: 0.72, b: 0.3, a: 1}
+  plateauColor: {r: 0.34, g: 0.56, b: 0.24, a: 1}
   cliffColor: {r: 1, g: 0.28, b: 0.24, a: 1}
   canyonColor: {r: 0.75, g: 0.16, b: 0.06, a: 1}
   mountainColor: {r: 0.38, g: 0.2, b: 0.56, a: 1}
@@ -70,7 +70,7 @@ MonoBehaviour:
   waterMaterial: {fileID: 0}
   configureCelestialBody: 1
   bodyMass: 1000000
-  atmosphereProfile: {fileID: 11400000, guid: a9a38ceffb08b0e42b1f8241f4db611c, type: 2}
+  atmosphereProfile: {fileID: 11400000, guid: 0da9e115ded6fe049a25fc905177ab13, type: 2}
   addTerrainColliders: 1
   terrainLayer: 0
   configureAtmosphereControllers: 1

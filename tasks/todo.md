@@ -163,3 +163,23 @@
 - Kept broadleaf branch collars enabled by default for LOD0 primary branches and added branch sink/collar controls.
 - Added editor preview mesh statistics and triangle-budget warnings.
 - Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+
+# Runtime Procedural Vegetation Integration
+
+- [x] Add runtime vegetation settings, placement rules, instance data, and chunk data structures.
+- [x] Add deterministic hash/random helpers for seed-stable placement.
+- [x] Add cube-sphere surface sampling using the existing `TerrainEvaluator` and planet noise settings.
+- [x] Add runtime tree variation library generation from `ProceduralTreeGenerator.GenerateLODMeshes`.
+- [x] Add chunked jittered grid sampling with biome, slope, elevation, moisture, temperature, density, and spacing validation.
+- [x] Add `Graphics.DrawMeshInstanced` rendering batched by mesh/material/LOD.
+- [x] Hook vegetation generation after `ProceduralPlanet.Generate()` completes.
+- [x] Verify C# compilation or Unity build where possible.
+
+## Runtime Procedural Vegetation Integration Review
+
+- Added runtime vegetation rule/settings assets, biome constants, instance data, chunk data, and deterministic hash helpers under `Assets/ProceduralVegetation`.
+- Added `PlanetSurfaceSampler` to sample the existing cube-sphere planet through `TerrainEvaluator`, including elevation, biome, moisture, temperature, slope, world position, and computed surface normals.
+- Added `TreeVariationLibrary` to generate and cache reusable deterministic LOD mesh variations from `ProceduralTreeGenerator.GenerateLODMeshes` instead of generating one mesh per tree instance.
+- Added `PlanetVegetationSystem` with deterministic chunked jitter-grid sampling, density noise, environmental validation, spacing checks, normal-aligned placement, low-poly mesh LOD selection, frustum culling, and `Graphics.DrawMeshInstanced` batching.
+- Added `Generated` and `Cleared` events to `ProceduralPlanet` so vegetation generates after the planet phase and clears safely on regeneration.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.

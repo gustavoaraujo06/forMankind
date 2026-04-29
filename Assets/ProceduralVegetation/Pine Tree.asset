@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 75155668c2635ce4fa713f767ba891ca, type: 3}
-  m_Name: Test Tree
+  m_Name: Pine Tree
   m_EditorClassIdentifier: Assembly-CSharp::TreeSettings
-  style: 0
+  style: 2
   pineLeafShape: 0
   heightScaleRange: {x: 0.9, y: 1.12}
   radiusScaleRange: {x: 0.9, y: 1.1}
@@ -43,6 +43,8 @@ MonoBehaviour:
     lean: 0.08
     twist: 0.08
     irregularity: 0.06
+    useContinuousBranchMeshes: 1
+    jointBlendRadius: 1.1
   branches:
     maxDepth: 3
     primaryBranchCountRange: {x: 5, y: 9}
@@ -58,6 +60,11 @@ MonoBehaviour:
     upwardBias: 0.2
     directionJitter: 0.2
     missingBranchChance: 0.08
+    enableBranchCollars: 1
+    collarsOnlyForPrimaryBranches: 1
+    disableCollarsBelowLOD0: 1
+    branchSinkAmount: 0.08
+    collarSize: 1.18
   roots:
     countRange: {x: 3, y: 6}
     lengthRange: {x: 0.55, y: 1.45}
@@ -69,8 +76,13 @@ MonoBehaviour:
     baseFlareMultiplier: 1.35
     radialSegments: 5
     segmentsPerRoot: 2
+    embedDistance: 0.06
+    flareWidth: 1.35
+    flareHeight: 0.12
   foliage:
     type: 0
+    blobNormalMode: 2
+    clusterResolution: 2
     density: 0.85
     minBranchDepth: 2
     clusterRadiusRange: {x: 0.35, y: 0.75}
@@ -78,6 +90,29 @@ MonoBehaviour:
     positionJitter: 0.16
     scaleJitter: 0.22
     interiorPointChance: 0.2
+  detailProfile: 1
+  geometryDetail:
+    trunkRadialSegments: 12
+    primaryBranchRadialSegments: 10
+    secondaryBranchRadialSegments: 6
+    twigRadialSegments: 4
+    rootRadialSegments: 8
+    trunkLengthSegments: 8
+    primaryBranchCurveSegments: 5
+    secondaryBranchCurveSegments: 3
+    twigCurveSegments: 1
+    rootCurveSegments: 4
+    lod1ResolutionMultiplier: 0.65
+    lod2ResolutionMultiplier: 0.4
+    lod3ResolutionMultiplier: 0.15
+  shading:
+    barkNormalMode: 1
+    foliageNormalMode: 2
+    smoothPrimaryBranches: 1
+    smoothRoots: 1
+  generation:
+    generateInEditorOnly: 1
+    allowRuntimeGeneration: 0
   lod:
     levels:
     - name: LOD0
@@ -87,8 +122,15 @@ MonoBehaviour:
       foliageKeepRatio: 1
       trunkRadialSegments: 6
       branchRadialSegments: 5
+      rootRadialSegments: 8
+      secondaryBranchRadialSegments: 7
+      twigRadialSegments: 4
       includeRoots: 1
       includeSmallBranches: 1
+      useGeometricSilhouette: 0
+      useBranchCollars: 1
+      includeFoliage: 1
+      maxTriangleBudget: 6000
     - name: LOD1
       screenRelativeTransitionHeight: 0.28
       maxBranchDepth: 3
@@ -96,8 +138,15 @@ MonoBehaviour:
       foliageKeepRatio: 0.65
       trunkRadialSegments: 5
       branchRadialSegments: 4
+      rootRadialSegments: 6
+      secondaryBranchRadialSegments: 5
+      twigRadialSegments: 3
       includeRoots: 1
       includeSmallBranches: 1
+      useGeometricSilhouette: 0
+      useBranchCollars: 1
+      includeFoliage: 1
+      maxTriangleBudget: 3000
     - name: LOD2
       screenRelativeTransitionHeight: 0.12
       maxBranchDepth: 1
@@ -105,8 +154,15 @@ MonoBehaviour:
       foliageKeepRatio: 0.35
       trunkRadialSegments: 4
       branchRadialSegments: 3
+      rootRadialSegments: 4
+      secondaryBranchRadialSegments: 4
+      twigRadialSegments: 3
       includeRoots: 0
       includeSmallBranches: 0
+      useGeometricSilhouette: 0
+      useBranchCollars: 0
+      includeFoliage: 1
+      maxTriangleBudget: 900
     - name: LOD3
       screenRelativeTransitionHeight: 0.04
       maxBranchDepth: 0
@@ -114,8 +170,15 @@ MonoBehaviour:
       foliageKeepRatio: 0.18
       trunkRadialSegments: 3
       branchRadialSegments: 3
+      rootRadialSegments: 3
+      secondaryBranchRadialSegments: 3
+      twigRadialSegments: 3
       includeRoots: 0
       includeSmallBranches: 0
+      useGeometricSilhouette: 1
+      useBranchCollars: 0
+      includeFoliage: 1
+      maxTriangleBudget: 200
   variation:
     globalVariationStrength: 1
     asymmetry: 0.28

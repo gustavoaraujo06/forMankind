@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10325a7485ab88941bdbe29a379452f0, type: 3}
+  m_Name: Earth Understory Shrub Rule
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationRuleSet
+  style: 4
+  treeSettings: {fileID: 11400000, guid: 9f4c9ca070e24a8c85194eebd2dc9203, type: 2}
+  variationCount: 5
+  allowedBiomeIds:
+  - 1
+  - 2
+  - 7
+  - 3
+  - 4
+  minElevation: 0.2
+  maxElevation: 720
+  maxSlopeAngle: 46
+  maxSlope01: 0.78
+  minMoisture01: 0
+  maxMoisture01: 0.92
+  minTemperature01: 0.08
+  maxTemperature01: 1
+  density: 0.38
+  minSpacing: 10
+  minScale: 0.55
+  maxScale: 1.1

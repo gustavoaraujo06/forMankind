@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75155668c2635ce4fa713f767ba891ca, type: 3}
+  m_Name: Earth Dead Accent Tree
+  m_EditorClassIdentifier: Assembly-CSharp::TreeSettings
+  style: 3
+  pineLeafShape: 0
+  heightScaleRange: {x: 0.75, y: 1.2}
+  radiusScaleRange: {x: 0.85, y: 1.15}
+  widthScaleRange: {x: 0.8, y: 1.2}
+  maxTiltDegrees: 8
+  trunkHeight: 1.2
+  trunkBottomRadius: 0.12
+  trunkTopRadius: 0.08
+  trunkSegments: 6
+  pineLayerCountRange: {x: 3, y: 5}
+  pineBaseRadius: 0.75
+  pineLayerHeight: 0.85
+  pineRadiusFalloff: 0.72
+  pineVerticalSpacing: 0.45
+  pineLeafStartHeightRatio: 0.35
+  pineLeafSegments: 6
+  blockyClusterCount: 7
+  blockyClusterSizeRange: {x: 0.35, y: 0.6}
+  blockyClusterRadius: 0.45
+  blockyVerticalSpread: 0.35
+  trunk:
+    heightRange: {x: 3.2, y: 5.8}
+    baseRadiusRange: {x: 0.22, y: 0.42}
+    topRadiusScale: 0.08
+    segmentCount: 9
+    radialSegments: 11
+    curvature: 0.35
+    lean: 0.18
+    twist: 0.35
+    irregularity: 0.12
+    useContinuousBranchMeshes: 1
+    jointBlendRadius: 1.1
+  branches:
+    maxDepth: 3
+    primaryBranchCountRange: {x: 4, y: 8}
+    childBranchCountRange: {x: 0, y: 2}
+    heightPlacementRange: {x: 0.2, y: 0.9}
+    angleRange: {x: 28, y: 78}
+    lengthRange: {x: 0.75, y: 2.2}
+    lengthFalloff: 0.72
+    radiusFalloff: 0.48
+    segmentsPerBranch: 3
+    curvature: 0.35
+    gravity: 0.08
+    upwardBias: 0.12
+    directionJitter: 0.38
+    missingBranchChance: 0.28
+    enableBranchCollars: 1
+    collarsOnlyForPrimaryBranches: 0
+    disableCollarsBelowLOD0: 1
+    branchSinkAmount: 0.08
+    collarSize: 1.15
+  roots:
+    countRange: {x: 2, y: 5}
+    lengthRange: {x: 0.45, y: 1.1}
+    thicknessRange: {x: 0.08, y: 0.18}
+    taper: 0.18
+    spread: 1
+    downwardBias: 0.24
+    curvature: 0.2
+    baseFlareMultiplier: 1.2
+    radialSegments: 5
+    segmentsPerRoot: 2
+    embedDistance: 0.06
+    flareWidth: 1
+    flareHeight: 0.1
+  foliage:
+    type: 3
+    blobNormalMode: 2
+    clusterResolution: 1
+    density: 0
+    minBranchDepth: 2
+    clusterRadiusRange: {x: 0.35, y: 0.6}
+    clusterCountRange: {x: 1, y: 1}
+    positionJitter: 0.16
+    scaleJitter: 0.22
+    interiorPointChance: 0
+  detailProfile: 1
+  geometryDetail:
+    trunkRadialSegments: 11
+    primaryBranchRadialSegments: 8
+    secondaryBranchRadialSegments: 5
+    twigRadialSegments: 3
+    rootRadialSegments: 5
+    trunkLengthSegments: 8
+    primaryBranchCurveSegments: 5
+    secondaryBranchCurveSegments: 3
+    twigCurveSegments: 1
+    rootCurveSegments: 4
+    lod1ResolutionMultiplier: 0.65
+    lod2ResolutionMultiplier: 0.4
+    lod3ResolutionMultiplier: 0.15
+  shading:
+    barkNormalMode: 2
+    foliageNormalMode: 2
+    smoothPrimaryBranches: 1
+    smoothRoots: 1
+  generation:
+    generateInEditorOnly: 0
+    allowRuntimeGeneration: 1
+  lod:
+    levels:
+    - name: LOD0
+      screenRelativeTransitionHeight: 0.55
+      maxBranchDepth: 4
+      branchKeepRatio: 1
+      foliageKeepRatio: 0
+      trunkRadialSegments: 11
+      branchRadialSegments: 8
+      rootRadialSegments: 5
+      secondaryBranchRadialSegments: 5
+      twigRadialSegments: 3
+      includeRoots: 1
+      includeSmallBranches: 1
+      useGeometricSilhouette: 0
+      useBranchCollars: 1
+      includeFoliage: 0
+      maxTriangleBudget: 3200
+    - name: LOD1
+      screenRelativeTransitionHeight: 0.28
+      maxBranchDepth: 3
+      branchKeepRatio: 0.72
+      foliageKeepRatio: 0
+      trunkRadialSegments: 8
+      branchRadialSegments: 6
+      rootRadialSegments: 4
+      secondaryBranchRadialSegments: 4
+      twigRadialSegments: 3
+      includeRoots: 1
+      includeSmallBranches: 1
+      useGeometricSilhouette: 0
+      useBranchCollars: 1
+      includeFoliage: 0
+      maxTriangleBudget: 1600
+    - name: LOD2
+      screenRelativeTransitionHeight: 0.12
+      maxBranchDepth: 1
+      branchKeepRatio: 0.38
+      foliageKeepRatio: 0
+      trunkRadialSegments: 5
+      branchRadialSegments: 4
+      rootRadialSegments: 3
+      secondaryBranchRadialSegments: 3
+      twigRadialSegments: 3
+      includeRoots: 0
+      includeSmallBranches: 0
+      useGeometricSilhouette: 0
+      useBranchCollars: 0
+      includeFoliage: 0
+      maxTriangleBudget: 600
+    - name: LOD3
+      screenRelativeTransitionHeight: 0.04
+      maxBranchDepth: 0
+      branchKeepRatio: 0.18
+      foliageKeepRatio: 0
+      trunkRadialSegments: 4
+      branchRadialSegments: 3
+      rootRadialSegments: 3
+      secondaryBranchRadialSegments: 3
+      twigRadialSegments: 3
+      includeRoots: 0
+      includeSmallBranches: 0
+      useGeometricSilhouette: 1
+      useBranchCollars: 0
+      includeFoliage: 0
+      maxTriangleBudget: 160
+  variation:
+    globalVariationStrength: 1.1
+    asymmetry: 0.4
+    randomMissingBranches: 0.25
+    colorOffset: 0.1
+  trunkColor: {r: 0.28, g: 0.25, b: 0.2, a: 1}
+  rootColor: {r: 0.22, g: 0.19, b: 0.15, a: 1}
+  leafColor: {r: 0.08, g: 0.08, b: 0.07, a: 1}
+  trunkColorVariation: 0.09
+  leafColorVariation: 0

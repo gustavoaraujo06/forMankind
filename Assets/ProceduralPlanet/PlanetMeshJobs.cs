@@ -465,11 +465,11 @@ public static class TerrainJobEvaluator
         if (!sample.IsLand)
             return Lerp(settings.DeepOceanColor, settings.ShallowOceanColor, sample.Coast01);
 
-        float beachMask = 1f - Smooth01(0.02f, 0.12f, sample.LandHeight01);
+        float beachMask = 1f - Smooth01(0.005f, 0.055f, sample.LandHeight01);
         float warmDryMask = sample.Temperature01 * (1f - sample.Moisture01);
         float4 lowland = Lerp(settings.DryLowlandColor, settings.WetLowlandColor, sample.Moisture01);
-        lowland = Lerp(lowland, settings.LowlandColor, sample.PlainMask * 0.35f);
-        lowland = Lerp(lowland, settings.DryLowlandColor, warmDryMask * 0.45f);
+        lowland = Lerp(lowland, settings.LowlandColor, sample.PlainMask * 0.62f);
+        lowland = Lerp(lowland, settings.DryLowlandColor, warmDryMask * 0.18f);
 
         float4 color = Lerp(settings.BeachColor, lowland, 1f - beachMask);
         color = Lerp(color, settings.PlateauColor, sample.PlateauMask * 0.75f);

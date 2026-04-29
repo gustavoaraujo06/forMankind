@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10325a7485ab88941bdbe29a379452f0, type: 3}
+  m_Name: Earth Dead Accent Rule
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationRuleSet
+  style: 3
+  treeSettings: {fileID: 11400000, guid: a2b2c7db0ef448629375c121d9a7c204, type: 2}
+  variationCount: 3
+  allowedBiomeIds:
+  - 7
+  - 4
+  - 3
+  minElevation: 0.5
+  maxElevation: 760
+  maxSlopeAngle: 40
+  maxSlope01: 0.68
+  minMoisture01: 0
+  maxMoisture01: 0.48
+  minTemperature01: 0.18
+  maxTemperature01: 1
+  density: 0.07
+  minSpacing: 48
+  minScale: 0.75
+  maxScale: 1.2

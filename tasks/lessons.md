@@ -12,3 +12,7 @@
 - Procedural mesh builders should validate generated face winding against an expected outward direction for tubes, caps, and custom primitives; hand-authored vertex order is easy to invert when local basis vectors change.
 - Procedural tree trunks/branches should be meshed as continuous chains with transported ring frames; separate per-segment tubes create visible disconnected log sections even when their endpoints touch.
 - Exposed roots need embedded starts, trunk-colored flare lobes, and base collars to read as grown from the trunk rather than separate tubes intersecting it.
+- `Graphics.DrawMeshInstanced` requires `Material.enableInstancing`; runtime instancing systems should guarantee this at material resolution time, preferably by creating a runtime material copy instead of mutating assigned asset materials.
+- Runtime vegetation generation should not require users to alter source `TreeSettings` assets; clone procedural settings for the generation pass and enable runtime-generation flags on the temporary clone.
+- Runtime scatter systems need clear rejection diagnostics and a missed-event recovery path; otherwise lifecycle/order issues or over-restrictive procedural rules look identical to "nothing spawned".
+- Instanced procedural meshes using a custom shader need actual shader instancing support (`#pragma multi_compile_instancing` plus instance setup macros), not just `Material.enableInstancing` on the C# side.

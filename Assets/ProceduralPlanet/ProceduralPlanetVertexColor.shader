@@ -18,6 +18,7 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -31,6 +32,7 @@ Shader "ForMankind/Procedural Planet Vertex Color"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -43,6 +45,8 @@ Shader "ForMankind/Procedural Planet Vertex Color"
 
             Varyings Vert(Attributes input)
             {
+                UNITY_SETUP_INSTANCE_ID(input);
+
                 Varyings output;
                 VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
                 VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS);
@@ -76,12 +80,14 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -91,6 +97,8 @@ Shader "ForMankind/Procedural Planet Vertex Color"
 
             Varyings DepthVert(Attributes input)
             {
+                UNITY_SETUP_INSTANCE_ID(input);
+
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 return output;
@@ -113,6 +121,7 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             HLSLPROGRAM
             #pragma vertex DepthNormalsVert
             #pragma fragment DepthNormalsFrag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -120,6 +129,7 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -130,6 +140,8 @@ Shader "ForMankind/Procedural Planet Vertex Color"
 
             Varyings DepthNormalsVert(Attributes input)
             {
+                UNITY_SETUP_INSTANCE_ID(input);
+
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);

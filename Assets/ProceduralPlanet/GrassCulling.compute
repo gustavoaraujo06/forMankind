@@ -1,3 +1,6 @@
+#pragma kernel CullGrassChunks
+#pragma kernel PreparePatchDispatch
+#pragma kernel CullGrassPatchesInChunks
 #pragma kernel CullGrassPatches
 #pragma kernel PrepareGrassDispatch
 #pragma kernel GenerateGrassBlades
@@ -6,262 +9,42 @@
 #define PATCH_THREAD_GROUP_SIZE 64
 #define BLADE_THREAD_GROUP_SIZE 64
 
-struct GrassPatchGpu
-{
-    float4 PositionCoverage00;
-    float4 PositionCoverage10;
-    float4 PositionCoverage01;
-    float4 PositionCoverage11;
-    float4 CenterRadius;
-    float4 TerrainColor;
-    uint Seed;
-    uint CandidateCount;
-    float AverageCoverage;
-    float Padding;
-};
+struct GrassChunkGpu { float4 CenterRadius; uint PatchStart; uint PatchCount; uint Padding0; uint Padding1; };
+struct GrassPatchGpu { float4 PositionCoverage00; float4 PositionCoverage10; float4 PositionCoverage01; float4 PositionCoverage11; float4 CenterRadius; float4 TerrainColor; uint Seed; uint CandidateCount; float AverageCoverage; float Padding; };
+struct VisibleGrassBladeGpu { float4 PositionScale; float4 NormalYaw; float4 ColorFade; float4 VariationPhase; };
+struct GrassSuppressionSphereGpu { float4 LocalCenterRadius; };
 
-struct VisibleGrassBladeGpu
-{
-    float4 PositionScale;
-    float4 NormalYaw;
-    float4 ColorFade;
-    float4 VariationPhase;
-};
-
-struct GrassSuppressionSphereGpu
-{
-    float4 LocalCenterRadius;
-};
-
+StructuredBuffer<GrassChunkGpu> _GrassChunks;
 StructuredBuffer<GrassPatchGpu> _GrassPatches;
+RWStructuredBuffer<uint> _VisibleChunkIndices;
 RWStructuredBuffer<uint> _VisiblePatchIndices;
-RWStructuredBuffer<VisibleGrassBladeGpu> _VisibleGrassBlades;
+RWStructuredBuffer<VisibleGrassBladeGpu> _VisibleGrassBladesHigh;
+RWStructuredBuffer<VisibleGrassBladeGpu> _VisibleGrassBladesLow;
 RWStructuredBuffer<uint> _GrassCounters;
-RWStructuredBuffer<uint> _DrawArgs;
+RWStructuredBuffer<uint> _DrawArgsHigh;
+RWStructuredBuffer<uint> _DrawArgsLow;
+RWStructuredBuffer<uint> _PatchDispatchArgs;
 RWStructuredBuffer<uint> _DispatchArgs;
 StructuredBuffer<GrassSuppressionSphereGpu> _SuppressionSpheres;
 
-float4 _FrustumPlanes[6];
-float4x4 _PlanetLocalToWorld;
-float4x4 _PlanetWorldToLocal;
-float _PlanetMaxScale;
-float3 _DensityOrigin;
-float3 _PlanetCenter;
-float _BacksideCosThreshold;
-float4 _LodDistances;
-float4 _LodRatios;
-float _FadeStart;
-float _FadeEnd;
-float _MinScale;
-float _MaxScale;
-float _SurfaceOffset;
-float _MinCoverage;
-uint _PatchCount;
-uint _VisiblePatchCapacity;
-uint _VisibleBladeCapacity;
-uint _MaxCandidatesPerPatch;
-uint _SuppressionCount;
+float4 _FrustumPlanes[6]; float4x4 _PlanetLocalToWorld; float _PlanetMaxScale; float3 _DensityOrigin; float3 _PlanetCenter; float _BacksideCosThreshold;
+float4 _LodDistances; float4 _LodRatios; float _FadeStart; float _FadeEnd; float _MinScale; float _MaxScale; float _SurfaceOffset; float _MinCoverage;
+uint _ChunkCount; uint _PatchCount; uint _VisibleChunkCapacity; uint _VisiblePatchCapacity; uint _VisibleBladeHighCapacity; uint _VisibleBladeLowCapacity; uint _MaxPatchesPerChunk; uint _MaxCandidatesPerPatch; uint _SuppressionCount;
 
-uint Hash(uint value)
-{
-    value ^= value >> 16;
-    value *= 0x7FEB352Du;
-    value ^= value >> 15;
-    value *= 0x846CA68Bu;
-    value ^= value >> 16;
-    return value;
-}
+uint Hash(uint v){v^=v>>16;v*=0x7FEB352Du;v^=v>>15;v*=0x846CA68Bu;v^=v>>16;return v;} float Hash01(uint v){return (Hash(v)&0x00FFFFFFu)/16777216.0;} float RadicalInverseVdc(uint bits){bits=(bits<<16u)|(bits>>16u);bits=((bits&0x55555555u)<<1u)|((bits&0xAAAAAAAAu)>>1u);bits=((bits&0x33333333u)<<2u)|((bits&0xCCCCCCCCu)>>2u);bits=((bits&0x0F0F0F0Fu)<<4u)|((bits&0xF0F0F0F0u)>>4u);bits=((bits&0x00FF00FFu)<<8u)|((bits&0xFF00FF00u)>>8u);return bits*2.3283064365386963e-10;}
+float3 NormalizeOrFallback(float3 v,float3 f){float l=dot(v,v);return l>1e-6?v*rsqrt(l):normalize(f);} bool FrustumTest(float3 c,float r){[unroll]for(int i=0;i<6;i++){if(dot(_FrustumPlanes[i].xyz,c)+_FrustumPlanes[i].w<-r)return false;}return true;}
+float LodRatio(float d){if(d<=_LodDistances.x)return _LodRatios.x; if(d<=_LodDistances.y)return _LodRatios.y; return _LodRatios.z;}
+float3 PatchPosition(GrassPatchGpu p,float2 t){return lerp(lerp(p.PositionCoverage00.xyz,p.PositionCoverage10.xyz,t.x),lerp(p.PositionCoverage01.xyz,p.PositionCoverage11.xyz,t.x),t.y);} float PatchCoverage(GrassPatchGpu p,float2 t){return saturate(lerp(lerp(p.PositionCoverage00.w,p.PositionCoverage10.w,t.x),lerp(p.PositionCoverage01.w,p.PositionCoverage11.w,t.x),t.y));}
+float3 PatchNormal(GrassPatchGpu p,float2 t,float3 lp){float3 p00=p.PositionCoverage00.xyz,p10=p.PositionCoverage10.xyz,p01=p.PositionCoverage01.xyz,p11=p.PositionCoverage11.xyz;float3 dpdu=lerp(p10-p00,p11-p01,t.y),dpdv=lerp(p01-p00,p11-p10,t.x);float3 radial=NormalizeOrFallback(lp,float3(0,1,0));float3 n=NormalizeOrFallback(cross(dpdu,dpdv),radial);return dot(n,radial)<0?-n:n;}
+float2 CandidateUv(uint seed,uint i,uint c){uint count=max(1u,c);return float2(saturate((i+Hash01(seed^0xA24BAED5u))/count),saturate(RadicalInverseVdc(i^seed)));}
+bool IsSuppressed(float3 lp){for(uint i=0u;i<_SuppressionCount;i++){float4 s=_SuppressionSpheres[i].LocalCenterRadius;float3 d=lp-s.xyz;if(dot(d,d)<=s.w*s.w)return true;}return false;}
+bool PassPatchCull(GrassPatchGpu p){if(p.AverageCoverage<_MinCoverage||p.CandidateCount==0u)return false;float3 wc=mul(_PlanetLocalToWorld,float4(p.CenterRadius.xyz,1)).xyz;float wr=p.CenterRadius.w*_PlanetMaxScale; if(distance(wc,_DensityOrigin)-wr>_LodDistances.z)return false;float3 pd=NormalizeOrFallback(wc-_PlanetCenter,float3(0,1,0));float3 cd=NormalizeOrFallback(_DensityOrigin-_PlanetCenter,pd);if(dot(pd,cd)<_BacksideCosThreshold)return false;return FrustumTest(wc,wr);}
 
-float Hash01(uint value)
-{
-    return (Hash(value) & 0x00FFFFFFu) / 16777216.0;
-}
-
-float RadicalInverseVdc(uint bits)
-{
-    bits = (bits << 16u) | (bits >> 16u);
-    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
-    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
-    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
-    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
-    return bits * 2.3283064365386963e-10;
-}
-
-float3 NormalizeOrFallback(float3 value, float3 fallback)
-{
-    float lenSq = dot(value, value);
-    return lenSq > 1e-6 ? value * rsqrt(lenSq) : normalize(fallback);
-}
-
-bool FrustumTest(float3 center, float radius)
-{
-    for (int i = 0; i < 6; i++)
-    {
-        if (dot(_FrustumPlanes[i].xyz, center) + _FrustumPlanes[i].w < -radius)
-            return false;
-    }
-
-    return true;
-}
-
-float LodRatio(float distanceMeters)
-{
-    if (distanceMeters <= _LodDistances.x) return _LodRatios.x;
-    if (distanceMeters <= _LodDistances.y) return _LodRatios.y;
-    return _LodRatios.z;
-}
-
-float3 PatchPosition(GrassPatchGpu patch, float2 t)
-{
-    return lerp(
-        lerp(patch.PositionCoverage00.xyz, patch.PositionCoverage10.xyz, t.x),
-        lerp(patch.PositionCoverage01.xyz, patch.PositionCoverage11.xyz, t.x),
-        t.y);
-}
-
-float PatchCoverage(GrassPatchGpu patch, float2 t)
-{
-    return saturate(lerp(
-        lerp(patch.PositionCoverage00.w, patch.PositionCoverage10.w, t.x),
-        lerp(patch.PositionCoverage01.w, patch.PositionCoverage11.w, t.x),
-        t.y));
-}
-
-float3 PatchNormal(GrassPatchGpu patch, float2 t, float3 localPosition)
-{
-    float3 p00 = patch.PositionCoverage00.xyz;
-    float3 p10 = patch.PositionCoverage10.xyz;
-    float3 p01 = patch.PositionCoverage01.xyz;
-    float3 p11 = patch.PositionCoverage11.xyz;
-    float3 dpdu = lerp(p10 - p00, p11 - p01, t.y);
-    float3 dpdv = lerp(p01 - p00, p11 - p10, t.x);
-    float3 radial = NormalizeOrFallback(localPosition, float3(0.0, 1.0, 0.0));
-    float3 normal = NormalizeOrFallback(cross(dpdu, dpdv), radial);
-    return dot(normal, radial) < 0.0 ? -normal : normal;
-}
-
-float2 CandidateUv(uint seed, uint candidateIndex, uint candidateCount)
-{
-    uint count = max(1u, candidateCount);
-    float u = (candidateIndex + Hash01(seed ^ 0xA24BAED5u)) / count;
-    float v = RadicalInverseVdc(candidateIndex ^ seed);
-    return float2(saturate(u), saturate(v));
-}
-
-bool IsSuppressed(float3 localPosition)
-{
-    for (uint i = 0u; i < _SuppressionCount; i++)
-    {
-        float4 sphere = _SuppressionSpheres[i].LocalCenterRadius;
-        float3 delta = localPosition - sphere.xyz;
-        if (dot(delta, delta) <= sphere.w * sphere.w)
-            return true;
-    }
-
-    return false;
-}
-
-[numthreads(PATCH_THREAD_GROUP_SIZE, 1, 1)]
-void CullGrassPatches(uint3 id : SV_DispatchThreadID)
-{
-    uint patchIndex = id.x;
-    if (patchIndex >= _PatchCount)
-        return;
-
-    GrassPatchGpu patch = _GrassPatches[patchIndex];
-    if (patch.AverageCoverage < _MinCoverage || patch.CandidateCount == 0u)
-        return;
-
-    float3 worldCenter = mul(_PlanetLocalToWorld, float4(patch.CenterRadius.xyz, 1.0)).xyz;
-    float worldRadius = patch.CenterRadius.w * _PlanetMaxScale;
-    float distanceToPatch = distance(worldCenter, _DensityOrigin) - worldRadius;
-    if (distanceToPatch > _LodDistances.z)
-        return;
-
-    float3 patchDirection = NormalizeOrFallback(worldCenter - _PlanetCenter, float3(0.0, 1.0, 0.0));
-    float3 cameraDirection = NormalizeOrFallback(_DensityOrigin - _PlanetCenter, patchDirection);
-    if (dot(patchDirection, cameraDirection) < _BacksideCosThreshold)
-        return;
-
-    if (!FrustumTest(worldCenter, worldRadius))
-        return;
-
-    uint writeIndex;
-    InterlockedAdd(_GrassCounters[0], 1u, writeIndex);
-    if (writeIndex < _VisiblePatchCapacity)
-        _VisiblePatchIndices[writeIndex] = patchIndex;
-}
-
-[numthreads(1, 1, 1)]
-void PrepareGrassDispatch(uint3 id : SV_DispatchThreadID)
-{
-    uint visiblePatchCount = min(_GrassCounters[0], _VisiblePatchCapacity);
-    uint candidateGroups = (_MaxCandidatesPerPatch + (BLADE_THREAD_GROUP_SIZE - 1u)) / BLADE_THREAD_GROUP_SIZE;
-    _DispatchArgs[0] = max(1u, candidateGroups);
-    _DispatchArgs[1] = max(1u, visiblePatchCount);
-    _DispatchArgs[2] = 1u;
-    _GrassCounters[2] = candidateGroups;
-    _GrassCounters[3] = visiblePatchCount;
-}
-
-[numthreads(BLADE_THREAD_GROUP_SIZE, 1, 1)]
-void GenerateGrassBlades(uint3 id : SV_DispatchThreadID)
-{
-    uint candidateIndex = id.x;
-    uint visiblePatchSlot = id.y;
-    uint visiblePatchCount = min(_GrassCounters[0], _VisiblePatchCapacity);
-    if (visiblePatchSlot >= visiblePatchCount)
-        return;
-
-    uint patchIndex = _VisiblePatchIndices[visiblePatchSlot];
-    GrassPatchGpu patch = _GrassPatches[patchIndex];
-    if (candidateIndex >= patch.CandidateCount || candidateIndex >= _MaxCandidatesPerPatch)
-        return;
-
-    uint bladeSeed = Hash(patch.Seed ^ (candidateIndex + 1u) * 0x9E3779B9u);
-    float2 t = CandidateUv(bladeSeed, candidateIndex, patch.CandidateCount);
-    float coverage = PatchCoverage(patch, t);
-    if (coverage <= 0.001)
-        return;
-
-    float3 localPosition = PatchPosition(patch, t);
-    float3 localNormal = PatchNormal(patch, t, localPosition);
-    localPosition += localNormal * _SurfaceOffset;
-    if (IsSuppressed(localPosition))
-        return;
-
-    float3 worldPosition = mul(_PlanetLocalToWorld, float4(localPosition, 1.0)).xyz;
-    float distanceToCamera = distance(worldPosition, _DensityOrigin);
-    if (distanceToCamera > _LodDistances.z)
-        return;
-
-    float lodRatio = LodRatio(distanceToCamera);
-    if (Hash01(bladeSeed ^ 0x27D4EB2Fu) > coverage * lodRatio)
-        return;
-
-    float fade = 1.0 - smoothstep(_FadeStart, _FadeEnd, distanceToCamera);
-    if (fade <= 0.001)
-        return;
-
-    uint bladeIndex;
-    InterlockedAdd(_GrassCounters[1], 1u, bladeIndex);
-    if (bladeIndex >= _VisibleBladeCapacity)
-        return;
-
-    float scale = lerp(_MinScale, _MaxScale, Hash01(bladeSeed ^ 0xC2B2AE35u));
-    float yaw = Hash01(bladeSeed ^ 0x85EBCA6Bu) * 6.28318530718;
-    float variation = Hash01(bladeSeed ^ 0xA53A9B13u);
-    float phase = Hash01(bladeSeed ^ 0xD6E8FEB9u);
-    VisibleGrassBladeGpu blade;
-    blade.PositionScale = float4(localPosition, scale);
-    blade.NormalYaw = float4(localNormal, yaw);
-    blade.ColorFade = float4(saturate(patch.TerrainColor.rgb), fade);
-    blade.VariationPhase = float4(variation, phase, 0.0, 0.0);
-    _VisibleGrassBlades[bladeIndex] = blade;
-}
-
-[numthreads(1, 1, 1)]
-void FinalizeGrassDraw(uint3 id : SV_DispatchThreadID)
-{
-    _DrawArgs[1] = min(_GrassCounters[1], _VisibleBladeCapacity);
-}
+[numthreads(PATCH_THREAD_GROUP_SIZE,1,1)] void CullGrassChunks(uint3 id:SV_DispatchThreadID){uint i=id.x;if(i>=_ChunkCount)return;GrassChunkGpu c=_GrassChunks[i];float3 wc=mul(_PlanetLocalToWorld,float4(c.CenterRadius.xyz,1)).xyz;float wr=c.CenterRadius.w*_PlanetMaxScale;if(distance(wc,_DensityOrigin)-wr>_LodDistances.z)return;float3 pd=NormalizeOrFallback(wc-_PlanetCenter,float3(0,1,0));float3 cd=NormalizeOrFallback(_DensityOrigin-_PlanetCenter,pd);if(dot(pd,cd)<_BacksideCosThreshold)return; if(!FrustumTest(wc,wr))return;uint w;InterlockedAdd(_GrassCounters[0],1u,w);if(w<_VisibleChunkCapacity)_VisibleChunkIndices[w]=i;}
+[numthreads(1,1,1)] void PreparePatchDispatch(uint3 id:SV_DispatchThreadID){uint vc=min(_GrassCounters[0],_VisibleChunkCapacity);uint x=(_MaxPatchesPerChunk+(PATCH_THREAD_GROUP_SIZE-1u))/PATCH_THREAD_GROUP_SIZE;_PatchDispatchArgs[0]=max(1u,x);_PatchDispatchArgs[1]=max(1u,vc);_PatchDispatchArgs[2]=1u;_GrassCounters[7]=vc;}
+[numthreads(PATCH_THREAD_GROUP_SIZE,1,1)] void CullGrassPatchesInChunks(uint3 id:SV_DispatchThreadID){uint slot=id.x, vchunk=id.y;uint vc=min(_GrassCounters[0],_VisibleChunkCapacity);if(vchunk>=vc)return;GrassChunkGpu c=_GrassChunks[_VisibleChunkIndices[vchunk]];if(slot>=c.PatchCount)return;uint patchIndex=c.PatchStart+slot;GrassPatchGpu p=_GrassPatches[patchIndex];if(!PassPatchCull(p))return;uint w;InterlockedAdd(_GrassCounters[1],1u,w);if(w<_VisiblePatchCapacity)_VisiblePatchIndices[w]=patchIndex;}
+[numthreads(PATCH_THREAD_GROUP_SIZE,1,1)] void CullGrassPatches(uint3 id:SV_DispatchThreadID){}
+[numthreads(1,1,1)] void PrepareGrassDispatch(uint3 id:SV_DispatchThreadID){uint vp=min(_GrassCounters[1],_VisiblePatchCapacity);uint groups=(_MaxCandidatesPerPatch+(BLADE_THREAD_GROUP_SIZE-1u))/BLADE_THREAD_GROUP_SIZE;_DispatchArgs[0]=max(1u,groups);_DispatchArgs[1]=max(1u,vp);_DispatchArgs[2]=1u;_GrassCounters[6]=groups;}
+[numthreads(BLADE_THREAD_GROUP_SIZE,1,1)] void GenerateGrassBlades(uint3 id:SV_DispatchThreadID){uint ci=id.x, vpSlot=id.y;uint vp=min(_GrassCounters[1],_VisiblePatchCapacity);if(vpSlot>=vp)return;GrassPatchGpu p=_GrassPatches[_VisiblePatchIndices[vpSlot]];if(ci>=p.CandidateCount||ci>=_MaxCandidatesPerPatch)return;uint s=Hash(p.Seed^(ci+1u)*0x9E3779B9u);float2 t=CandidateUv(s,ci,p.CandidateCount);float cov=PatchCoverage(p,t);if(cov<=0.001)return;float3 lp=PatchPosition(p,t);float3 ln=PatchNormal(p,t,lp);lp+=ln*_SurfaceOffset;if(IsSuppressed(lp))return;float3 wp=mul(_PlanetLocalToWorld,float4(lp,1)).xyz;float d=distance(wp,_DensityOrigin);if(d>_LodDistances.z)return;float lod=LodRatio(d);if(Hash01(s^0x27D4EB2Fu)>cov*lod)return;float fade=1.0-smoothstep(_FadeStart,_FadeEnd,d);if(fade<=0.001)return;VisibleGrassBladeGpu b; b.PositionScale=float4(lp,lerp(_MinScale,_MaxScale,Hash01(s^0xC2B2AE35u))); b.NormalYaw=float4(ln,Hash01(s^0x85EBCA6Bu)*6.28318530718); b.ColorFade=float4(saturate(p.TerrainColor.rgb),fade); b.VariationPhase=float4(Hash01(s^0xA53A9B13u),Hash01(s^0xD6E8FEB9u),0,0);
+if(d<=_LodDistances.x){uint bi;InterlockedAdd(_GrassCounters[2],1u,bi);if(bi<_VisibleBladeHighCapacity)_VisibleGrassBladesHigh[bi]=b;else InterlockedAdd(_GrassCounters[4],1u,bi);} else {uint bi;InterlockedAdd(_GrassCounters[3],1u,bi);if(bi<_VisibleBladeLowCapacity)_VisibleGrassBladesLow[bi]=b;else InterlockedAdd(_GrassCounters[5],1u,bi);} }
+[numthreads(1,1,1)] void FinalizeGrassDraw(uint3 id:SV_DispatchThreadID){_DrawArgsHigh[1]=min(_GrassCounters[2],_VisibleBladeHighCapacity);_DrawArgsLow[1]=min(_GrassCounters[3],_VisibleBladeLowCapacity);}

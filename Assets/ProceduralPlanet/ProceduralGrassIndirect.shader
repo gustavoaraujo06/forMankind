@@ -39,6 +39,7 @@ Shader "ForMankind/Procedural Grass Indirect"
 
         StructuredBuffer<VisibleGrassBladeGpu> _VisibleGrassBlades;
         float4x4 _PlanetLocalToWorld;
+        float4x4 _GrassMeshToBladeLocal;
 
         CBUFFER_START(UnityPerMaterial)
             half _ColorWindStrength;
@@ -71,9 +72,22 @@ Shader "ForMankind/Procedural Grass Indirect"
             return lenSq > 1e-6 ? value * rsqrt(lenSq) : normalize(fallback);
         }
 
+        float3 ComputeGrassWindOffset(half vertexRed, float3 basePositionWS, float3 surfaceNormal, float3 fallbackTangent, float phase, float scale)
+        {
+            half windMask = saturate(vertexRed);
+            half bendStrength = pow(windMask, _WindBendExponent);
+            float wave = sin(_Time.y * _WindSpeed + phase * 6.28318530718 + dot(basePositionWS.xz, _WindDirection.xz) * _WindScale);
+            half bendSignal = saturate((half)(wave * 0.5 + 0.5));
+            float3 windDir = NormalizeOrFallback(_WindDirection.xyz, fallbackTangent);
+            float3 bladeBendAxis = NormalizeOrFallback(windDir - surfaceNormal * dot(windDir, surfaceNormal), fallbackTangent);
+            return bladeBendAxis * (bendSignal * _WindStrength * bendStrength * scale);
+        }
+
         void TransformGrassVertex(Attributes input, out float3 positionWS, out half3 normalWS, out half4 terrainColor)
         {
             VisibleGrassBladeGpu blade = _VisibleGrassBlades[input.instanceID];
+            float3 correctedPositionOS = mul(_GrassMeshToBladeLocal, float4(input.positionOS.xyz, 1.0)).xyz;
+            float3 correctedNormalOS = NormalizeOrFallback(mul((float3x3)_GrassMeshToBladeLocal, input.normalOS), float3(0, 1, 0));
             float3 basePositionWS = mul(_PlanetLocalToWorld, float4(blade.PositionScale.xyz, 1.0)).xyz;
             float3 surfaceNormal = NormalizeOrFallback(mul((float3x3)_PlanetLocalToWorld, blade.NormalYaw.xyz), float3(0, 1, 0));
             float scale = blade.PositionScale.w * blade.ColorFade.w;
@@ -90,22 +104,24 @@ Shader "ForMankind/Procedural Grass Indirect"
             float3 rotatedTangent = tangent * yawCos + bitangent * yawSin;
             float3 rotatedBitangent = -tangent * yawSin + bitangent * yawCos;
 
-            positionWS = basePositionWS
-                + (rotatedTangent * input.positionOS.x
-                + surfaceNormal * input.positionOS.y
-                + rotatedBitangent * input.positionOS.z) * scale;
+            float3 localOffsetWS = (rotatedTangent * correctedPositionOS.x
+                + surfaceNormal * correctedPositionOS.y
+                + rotatedBitangent * correctedPositionOS.z) * scale;
 
-            normalWS = NormalizeOrFallback(rotatedTangent * input.normalOS.x
-                + surfaceNormal * input.normalOS.y
-                + rotatedBitangent * input.normalOS.z, surfaceNormal);
+            normalWS = NormalizeOrFallback(rotatedTangent * correctedNormalOS.x
+                + surfaceNormal * correctedNormalOS.y
+                + rotatedBitangent * correctedNormalOS.z, surfaceNormal);
 
-            half heightMask = saturate(input.color.r);
-            half bendMask = saturate(pow(heightMask, _WindBendExponent));
-            float wave = sin(_Time.y * _WindSpeed + blade.VariationPhase.y * 6.28318530718 + dot(basePositionWS.xz, _WindDirection.xz) * _WindScale);
-            half bendSignal = saturate((half)(wave * 0.5 + 0.5));
-            float3 windDir = NormalizeOrFallback(_WindDirection.xyz, rotatedTangent);
-            float3 bladeBendAxis = NormalizeOrFallback(windDir - surfaceNormal * dot(windDir, surfaceNormal), rotatedTangent);
-            positionWS += bladeBendAxis * (bendSignal * _WindStrength * bendMask * scale);
+            float3 windOffset = ComputeGrassWindOffset(input.color.r, basePositionWS, surfaceNormal, rotatedTangent, blade.VariationPhase.y, scale);
+            
+            float localLength = length(localOffsetWS);
+            float3 displacedOffsetWS = localOffsetWS + windOffset;
+            displacedOffsetWS = NormalizeOrFallback(displacedOffsetWS, localOffsetWS) * localLength;
+
+            positionWS = basePositionWS + displacedOffsetWS;
+
+            float3 windTilt = displacedOffsetWS - localOffsetWS;
+            normalWS = NormalizeOrFallback(normalWS + windTilt, normalWS);
 
             terrainColor = half4(saturate(blade.ColorFade.rgb), 1.0h);
         }
@@ -127,9 +143,30 @@ Shader "ForMankind/Procedural Grass Indirect"
         float4 GrassDepthVert(Attributes input) : SV_POSITION
         {
             VisibleGrassBladeGpu blade = _VisibleGrassBlades[input.instanceID];
+            float3 correctedPositionOS = mul(_GrassMeshToBladeLocal, float4(input.positionOS.xyz, 1.0)).xyz;
             float3 surfaceNormal = NormalizeOrFallback(mul((float3x3)_PlanetLocalToWorld, blade.NormalYaw.xyz), float3(0, 1, 0));
             float scale = blade.PositionScale.w * blade.ColorFade.w;
-            float3 positionWS = mul(_PlanetLocalToWorld, float4(blade.PositionScale.xyz, 1.0)).xyz + surfaceNormal * input.positionOS.y * scale;
+            float3 basePositionWS = mul(_PlanetLocalToWorld, float4(blade.PositionScale.xyz, 1.0)).xyz;
+            float3 reference = abs(surfaceNormal.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
+            float3 tangent = NormalizeOrFallback(cross(reference, surfaceNormal), float3(1, 0, 0));
+            float3 bitangent = NormalizeOrFallback(cross(surfaceNormal, tangent), float3(0, 0, 1));
+            float yaw = blade.NormalYaw.w;
+            float yawSin;
+            float yawCos;
+            sincos(yaw, yawSin, yawCos);
+            float3 rotatedTangent = tangent * yawCos + bitangent * yawSin;
+            float3 rotatedBitangent = -tangent * yawSin + bitangent * yawCos;
+            float3 localOffsetWS = (rotatedTangent * correctedPositionOS.x
+                + surfaceNormal * correctedPositionOS.y
+                + rotatedBitangent * correctedPositionOS.z) * scale;
+            
+            float3 windOffset = ComputeGrassWindOffset(input.color.r, basePositionWS, surfaceNormal, rotatedTangent, blade.VariationPhase.y, scale);
+            
+            float localLength = length(localOffsetWS);
+            float3 displacedOffsetWS = localOffsetWS + windOffset;
+            displacedOffsetWS = NormalizeOrFallback(displacedOffsetWS, localOffsetWS) * localLength;
+
+            float3 positionWS = basePositionWS + displacedOffsetWS;
             return TransformWorldToHClip(positionWS);
         }
 

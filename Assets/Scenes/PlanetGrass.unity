@@ -303,119 +303,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gravity
   body: {fileID: 0}
---- !u!1 &111562301
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 111562305}
-  - component: {fileID: 111562304}
-  - component: {fileID: 111562303}
-  - component: {fileID: 111562302}
-  m_Layer: 0
-  m_Name: Tree
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &111562302
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111562301}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8140fa6f721c44379c1058ade334d66b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::FractalTreePreviewGenerator
-  profile: {fileID: 11400000, guid: 542023cbd3f40ca428af9247adbbc175, type: 2}
-  seed: 12345
-  variantIndex: 0
-  lodIndex: 0
-  useRadialOutFromOrigin: 0
-  radialOrigin: {x: 0, y: 0, z: 0}
-  regenerateOnEnable: 1
-  regenerateOnValidate: 1
-  previewGroundColor: {r: 0.16, g: 0.42, b: 0.16, a: 1}
---- !u!23 &111562303
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111562301}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 1b3a01a4fa4b7bb47979bf853eabdaf8, type: 2}
-  - {fileID: 2100000, guid: 16613924eca7c904e81bf61885eda32d, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &111562304
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111562301}
-  m_Mesh: {fileID: 0}
---- !u!4 &111562305
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111562301}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2690.1094, y: 0.00001, z: 579.655}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -771,21 +658,24 @@ MonoBehaviour:
   planet: {fileID: 651805107}
   generateOnPlanetGenerated: 1
   renderGrass: 1
-  grassMesh: {fileID: 3909233067320746374, guid: 359f707432dc6fc46b1b0cbec2a071da, type: 3}
+  grassMesh: {fileID: -6231667876910839792, guid: 031a3f39e456b8749bbf5907d533a44a, type: 3}
+  lowDetailGrassMesh: {fileID: -3851378382248928639, guid: 031a3f39e456b8749bbf5907d533a44a, type: 3}
   grassMaterial: {fileID: 2100000, guid: d44da430a63b4d94d94f2f189ee9585d, type: 2}
   densityPerSquareMeter: 640
   patchResolution: 256
   maxCandidatesPerPatch: 12288
   maxSlope: 0.65
-  surfaceOffset: 0.03
+  surfaceOffset: 0
   worldScaleRange: {x: 0.8, y: 1.35}
   minPatchCoverage: 0.01
   greenDominanceThreshold: 0.02
   greenDominanceBlend: 0.18
   minGreenChannel: 0.16
   slopeFadeBand: 0.18
-  lodDistances: {x: 60, y: 110, z: 150}
+  lodDistances: {x: 60, y: 220, z: 300}
   lodRatios: {x: 1, y: 0.25, z: 0.05}
+  highLodMeshRotationOffsetEuler: {x: 0, y: 0, z: 0}
+  lowLodMeshRotationOffsetEuler: {x: 0, y: 0, z: 0}
   fadeBandMeters: 35
   castShadows: 0
   receiveShadows: 1
@@ -793,7 +683,9 @@ MonoBehaviour:
   targetCamera: {fileID: 330585545}
   cullingShader: {fileID: 7200000, guid: ea734879d0be3ca40b4a68ab1744c660, type: 3}
   visiblePatchCapacity: 4096
-  visibleBladeCapacity: 350000
+  highLodVisibleBladeCapacity: 350000
+  lowLodVisibleBladeCapacity: 700000
+  patchesPerChunkAxis: 8
   maxSuppressionSpheres: 128
   enableGrassDiagnostics: 0
   diagnosticsReadbackIntervalFrames: 15
@@ -903,4 +795,3 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 651805108}
   - {fileID: 41122733}
-  - {fileID: 111562305}

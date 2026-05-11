@@ -9,17 +9,25 @@ public sealed class PlanetGrassRenderer : IDisposable
 {
     private const string IndirectGrassShaderName = "ForMankind/Procedural Grass Indirect";
     private const string GrassPatchesProperty = "_GrassPatches";
+    private const string GrassChunksProperty = "_GrassChunks";
+    private const string VisibleChunkIndicesProperty = "_VisibleChunkIndices";
     private const string VisiblePatchIndicesProperty = "_VisiblePatchIndices";
     private const string VisibleGrassBladesProperty = "_VisibleGrassBlades";
+    private const string VisibleGrassBladesHighProperty = "_VisibleGrassBladesHigh";
+    private const string VisibleGrassBladesLowProperty = "_VisibleGrassBladesLow";
     private const string GrassCountersProperty = "_GrassCounters";
-    private const string DrawArgsProperty = "_DrawArgs";
+    private const string DrawArgsHighProperty = "_DrawArgsHigh";
+    private const string DrawArgsLowProperty = "_DrawArgsLow";
+    private const string PatchDispatchArgsProperty = "_PatchDispatchArgs";
     private const string DispatchArgsProperty = "_DispatchArgs";
     private const string SuppressionSpheresProperty = "_SuppressionSpheres";
+    private const string GrassMeshToBladeLocalProperty = "_GrassMeshToBladeLocal";
     private const int PatchCullThreadGroupSize = 64;
     private const int BladeThreadGroupSize = 64;
-    private const int CounterCount = 4;
+    private const int CounterCount = 8;
 
     private static readonly int GrassPatchStride = Marshal.SizeOf<GrassPatchGpu>();
+    private static readonly int GrassChunkStride = Marshal.SizeOf<GrassChunkGpu>();
     private static readonly int VisibleBladeStride = Marshal.SizeOf<VisibleGrassBladeGpu>();
     private static readonly int SuppressionSphereStride = Marshal.SizeOf<GrassSuppressionSphereGpu>();
 
@@ -39,6 +47,7 @@ public sealed class PlanetGrassRenderer : IDisposable
     private readonly Plane[] frustumPlanes = new Plane[6];
     private readonly Vector4[] planeData = new Vector4[6];
     private readonly List<GrassPatchGpu> patchBuildList = new List<GrassPatchGpu>();
+    private readonly List<GrassChunkGpu> chunkBuildList = new List<GrassChunkGpu>();
     private readonly List<GrassSuppressionSphereGpu> suppressionSpheres = new List<GrassSuppressionSphereGpu>();
     private readonly uint[] clearedCounters = new uint[CounterCount];
     private readonly uint[] indirectArgs = new uint[5];
@@ -49,25 +58,38 @@ public sealed class PlanetGrassRenderer : IDisposable
     private PlanetGrassSystem config;
     private PlanetSettings planetSettings;
     private Mesh grassMesh;
+    private Mesh lowDetailGrassMesh;
     private Material grassMaterial;
     private MaterialPropertyBlock propertyBlock;
     private ComputeShader cullingShader;
     private ComputeBuffer patchBuffer;
+    private ComputeBuffer chunkBuffer;
+    private ComputeBuffer visibleChunkBuffer;
     private ComputeBuffer visiblePatchBuffer;
-    private ComputeBuffer visibleBladeBuffer;
+    private ComputeBuffer visibleBladeHighBuffer;
+    private ComputeBuffer visibleBladeLowBuffer;
     private ComputeBuffer countersBuffer;
-    private ComputeBuffer argsBuffer;
+    private ComputeBuffer argsHighBuffer;
+    private ComputeBuffer argsLowBuffer;
+    private ComputeBuffer patchDispatchArgsBuffer;
     private ComputeBuffer dispatchArgsBuffer;
     private ComputeBuffer suppressionBuffer;
+    private int cullChunksKernelIndex;
+    private int preparePatchDispatchKernelIndex;
+    private int cullPatchesInChunksKernelIndex;
     private int cullPatchesKernelIndex;
     private int prepareDispatchKernelIndex;
     private int generateBladesKernelIndex;
     private int finalizeDrawKernelIndex;
     private int layerMask;
+    private int chunkCount;
+    private int visibleChunkCapacity;
     private int patchCount;
     private int totalCandidateCount;
     private int visiblePatchCapacity;
-    private int visibleBladeCapacity;
+    private int visibleBladeHighCapacity;
+    private int visibleBladeLowCapacity;
+    private int maxPatchesPerChunk;
     private int maxCandidatesPerPatch;
     private int suppressionCapacity;
     private int activePatchCount;
@@ -79,11 +101,11 @@ public sealed class PlanetGrassRenderer : IDisposable
     private bool counterReadbackPending;
     private int diagnosticsFrameCountdown;
 
-    public int GeneratedChunkCount => patchCount;
+    public int GeneratedChunkCount => chunkCount;
     public long GeneratedInstanceCount => totalCandidateCount;
     public long VisibleInstanceCount { get; private set; }
     public int DrawCallCount { get; private set; }
-    public int ResidentChunkCount => patchCount;
+    public int ResidentChunkCount => chunkCount;
     public int ActiveChunkCount => activePatchCount;
     public int QueuedChunkCount => 0;
     public long ResidentInstanceCount => totalCandidateCount;
@@ -96,14 +118,20 @@ public sealed class PlanetGrassRenderer : IDisposable
         && grassMesh != null
         && grassMaterial != null
         && cullingShader != null
+        && chunkBuffer != null
+        && visibleChunkBuffer != null
         && patchBuffer != null
         && visiblePatchBuffer != null
-        && visibleBladeBuffer != null
+        && visibleBladeHighBuffer != null
+        && visibleBladeLowBuffer != null
         && countersBuffer != null
-        && argsBuffer != null
+        && argsHighBuffer != null
+        && argsLowBuffer != null
+        && patchDispatchArgsBuffer != null
         && dispatchArgsBuffer != null
         && suppressionBuffer != null
-        && patchCount > 0;
+        && patchCount > 0
+        && chunkCount > 0;
 
     private float PositiveElevation => planetSettings != null && planetSettings.noise != null
         ? Mathf.Max(0f, planetSettings.noise.elevationStrength)
@@ -150,12 +178,15 @@ public sealed class PlanetGrassRenderer : IDisposable
             return;
         }
 
-        if (!config.cullingShader.HasKernel("CullGrassPatches")
+        if (!config.cullingShader.HasKernel("CullGrassChunks")
+            || !config.cullingShader.HasKernel("PreparePatchDispatch")
+            || !config.cullingShader.HasKernel("CullGrassPatchesInChunks")
+            || !config.cullingShader.HasKernel("CullGrassPatches")
             || !config.cullingShader.HasKernel("PrepareGrassDispatch")
             || !config.cullingShader.HasKernel("GenerateGrassBlades")
             || !config.cullingShader.HasKernel("FinalizeGrassDraw"))
         {
-            Debug.LogWarning("Assigned grass compute shader must contain CullGrassPatches, PrepareGrassDispatch, GenerateGrassBlades, and FinalizeGrassDraw kernels.", config);
+            Debug.LogWarning("Assigned grass compute shader is missing one or more required kernels for chunked LOD grass.", config);
             return;
         }
 
@@ -163,8 +194,16 @@ public sealed class PlanetGrassRenderer : IDisposable
         this.config = config;
         planetSettings = planet.settings;
         grassMesh = config.grassMesh;
+        lowDetailGrassMesh = config.lowDetailGrassMesh != null ? config.lowDetailGrassMesh : config.grassMesh;
+        if (config.lowDetailGrassMesh == null)
+            Debug.LogWarning("PlanetGrassSystem.lowDetailGrassMesh is not assigned. Falling back to grassMesh for low LOD draw.", config);
+        else if (!config.lowDetailGrassMesh.HasVertexAttribute(VertexAttribute.Color))
+            Debug.LogWarning("Assigned lowDetailGrassMesh has no vertex colors. Shader expects blade shaping color channels; visuals may be degraded.", config);
         cullingShader = config.cullingShader;
         layerMask = 1 << config.layer;
+        cullChunksKernelIndex = cullingShader.FindKernel("CullGrassChunks");
+        preparePatchDispatchKernelIndex = cullingShader.FindKernel("PreparePatchDispatch");
+        cullPatchesInChunksKernelIndex = cullingShader.FindKernel("CullGrassPatchesInChunks");
         cullPatchesKernelIndex = cullingShader.FindKernel("CullGrassPatches");
         prepareDispatchKernelIndex = cullingShader.FindKernel("PrepareGrassDispatch");
         generateBladesKernelIndex = cullingShader.FindKernel("GenerateGrassBlades");
@@ -176,7 +215,7 @@ public sealed class PlanetGrassRenderer : IDisposable
         planetWorldCenter = planet.transform.position;
 
         BuildGrassPatches();
-        if (patchCount <= 0)
+        if (patchCount <= 0 || chunkCount <= 0)
         {
             Debug.LogWarning("Planet grass generated no renderable green terrain patches.", config);
             return;
@@ -185,8 +224,8 @@ public sealed class PlanetGrassRenderer : IDisposable
         CreateGpuBuffers();
 
         Debug.Log(
-            $"GPU-driven planet grass initialized: patches={patchCount}, candidateBudget={totalCandidateCount}, "
-            + $"visiblePatchCapacity={visiblePatchCapacity}, visibleBladeCapacity={visibleBladeCapacity}, gpuAllocated={EstimatedGpuMemoryMegabytes:0.0} MB.",
+            $"GPU-driven planet grass initialized: chunks={chunkCount}, patches={patchCount}, candidateBudget={totalCandidateCount}, "
+            + $"visiblePatchCapacity={visiblePatchCapacity}, highBladeCapacity={visibleBladeHighCapacity}, lowBladeCapacity={visibleBladeLowCapacity}, gpuAllocated={EstimatedGpuMemoryMegabytes:0.0} MB.",
             config);
     }
 
@@ -282,12 +321,17 @@ public sealed class PlanetGrassRenderer : IDisposable
         config = null;
         planetSettings = null;
         grassMesh = null;
+        lowDetailGrassMesh = null;
         propertyBlock = null;
         cullingShader = null;
+        chunkCount = 0;
         patchCount = 0;
         totalCandidateCount = 0;
+        visibleChunkCapacity = 0;
         visiblePatchCapacity = 0;
-        visibleBladeCapacity = 0;
+        visibleBladeHighCapacity = 0;
+        visibleBladeLowCapacity = 0;
+        maxPatchesPerChunk = 0;
         maxCandidatesPerPatch = 0;
         suppressionCapacity = 0;
         activePatchCount = 0;
@@ -304,7 +348,9 @@ public sealed class PlanetGrassRenderer : IDisposable
     private void BuildGrassPatches()
     {
         patchBuildList.Clear();
+        chunkBuildList.Clear();
         totalCandidateCount = 0;
+        maxPatchesPerChunk = 0;
 
         if (planet.Faces == null || planet.Faces.Count == 0)
         {
@@ -318,11 +364,16 @@ public sealed class PlanetGrassRenderer : IDisposable
         if (density <= 0f)
             return;
 
+        int patchesPerChunkAxis = Mathf.Max(1, config.patchesPerChunkAxis);
+
         for (int faceIndex = 0; faceIndex < planet.Faces.Count; faceIndex++)
         {
             PlanetFace face = planet.Faces[faceIndex];
             if (!TryReadFaceSurface(face, out FaceSurfaceData surface))
                 continue;
+
+            int chunkGrid = Mathf.CeilToInt((float)patchResolution / patchesPerChunkAxis);
+            var faceChunks = new List<GrassPatchGpu>[chunkGrid * chunkGrid];
 
             for (int y = 0; y < patchResolution; y++)
             {
@@ -355,7 +406,7 @@ public sealed class PlanetGrassRenderer : IDisposable
                         Mathf.Max(Vector3.Distance(center, s01.Position), Vector3.Distance(center, s11.Position)));
                     radius += MaxGrassScale * 4f + Mathf.Max(0f, config.surfaceOffset);
 
-                    patchBuildList.Add(new GrassPatchGpu
+                    GrassPatchGpu patch = new GrassPatchGpu
                     {
                         PositionCoverage00 = new Vector4(s00.Position.x, s00.Position.y, s00.Position.z, s00.Coverage),
                         PositionCoverage10 = new Vector4(s10.Position.x, s10.Position.y, s10.Position.z, s10.Coverage),
@@ -367,14 +418,61 @@ public sealed class PlanetGrassRenderer : IDisposable
                         CandidateCount = (uint)candidateCount,
                         AverageCoverage = maxCoverage,
                         Padding = 0f
-                    });
+                    };
+
+                    int chunkX = x / patchesPerChunkAxis;
+                    int chunkY = y / patchesPerChunkAxis;
+                    int chunkFlat = chunkY * chunkGrid + chunkX;
+                    if (faceChunks[chunkFlat] == null)
+                        faceChunks[chunkFlat] = new List<GrassPatchGpu>();
+                    faceChunks[chunkFlat].Add(patch);
 
                     totalCandidateCount += candidateCount;
                 }
             }
+
+            for (int chunkIdx = 0; chunkIdx < faceChunks.Length; chunkIdx++)
+            {
+                List<GrassPatchGpu> chunkPatches = faceChunks[chunkIdx];
+                if (chunkPatches == null || chunkPatches.Count == 0)
+                    continue;
+
+                int start = patchBuildList.Count;
+                float radius = 0f;
+                Vector3 center = Vector3.zero;
+                for (int i = 0; i < chunkPatches.Count; i++)
+                {
+                    Vector4 patchCenter = chunkPatches[i].CenterRadius;
+                    center += new Vector3(patchCenter.x, patchCenter.y, patchCenter.z);
+                }
+                center /= chunkPatches.Count;
+
+                for (int i = 0; i < chunkPatches.Count; i++)
+                {
+                    GrassPatchGpu patch = chunkPatches[i];
+                    patchBuildList.Add(patch);
+                    Vector4 patchCenter = patch.CenterRadius;
+                    float patchRadius = patch.CenterRadius.w + Vector3.Distance(center, new Vector3(patchCenter.x, patchCenter.y, patchCenter.z));
+                    if (patchRadius > radius)
+                        radius = patchRadius;
+                }
+
+                chunkBuildList.Add(new GrassChunkGpu
+                {
+                    CenterRadius = new Vector4(center.x, center.y, center.z, radius),
+                    PatchStart = (uint)start,
+                    PatchCount = (uint)chunkPatches.Count,
+                    Padding0 = 0u,
+                    Padding1 = 0u
+                });
+
+                if (chunkPatches.Count > maxPatchesPerChunk)
+                    maxPatchesPerChunk = chunkPatches.Count;
+            }
         }
 
         patchCount = patchBuildList.Count;
+        chunkCount = chunkBuildList.Count;
     }
 
     private bool TryReadFaceSurface(PlanetFace face, out FaceSurfaceData surface)
@@ -461,17 +559,25 @@ public sealed class PlanetGrassRenderer : IDisposable
         ReleaseBuffers();
 
         visiblePatchCapacity = Mathf.Clamp(config.visiblePatchCapacity, 1, Mathf.Max(1, patchCount));
-        visibleBladeCapacity = Mathf.Max(1, config.visibleBladeCapacity);
+        visibleChunkCapacity = Mathf.Max(1, chunkCount);
+        visibleBladeHighCapacity = Mathf.Max(1, config.highLodVisibleBladeCapacity);
+        visibleBladeLowCapacity = Mathf.Max(1, config.lowLodVisibleBladeCapacity);
         suppressionCapacity = Mathf.Max(1, config.maxSuppressionSpheres);
 
+        chunkBuffer = new ComputeBuffer(chunkCount, GrassChunkStride, ComputeBufferType.Structured);
+        visibleChunkBuffer = new ComputeBuffer(visibleChunkCapacity, sizeof(uint), ComputeBufferType.Structured);
         patchBuffer = new ComputeBuffer(patchCount, GrassPatchStride, ComputeBufferType.Structured);
         visiblePatchBuffer = new ComputeBuffer(visiblePatchCapacity, sizeof(uint), ComputeBufferType.Structured);
-        visibleBladeBuffer = new ComputeBuffer(visibleBladeCapacity, VisibleBladeStride, ComputeBufferType.Structured);
+        visibleBladeHighBuffer = new ComputeBuffer(visibleBladeHighCapacity, VisibleBladeStride, ComputeBufferType.Structured);
+        visibleBladeLowBuffer = new ComputeBuffer(visibleBladeLowCapacity, VisibleBladeStride, ComputeBufferType.Structured);
         countersBuffer = new ComputeBuffer(CounterCount, sizeof(uint), ComputeBufferType.Structured);
-        argsBuffer = new ComputeBuffer(5, sizeof(uint), ComputeBufferType.IndirectArguments | ComputeBufferType.Structured);
+        argsHighBuffer = new ComputeBuffer(5, sizeof(uint), ComputeBufferType.IndirectArguments | ComputeBufferType.Structured);
+        argsLowBuffer = new ComputeBuffer(5, sizeof(uint), ComputeBufferType.IndirectArguments | ComputeBufferType.Structured);
+        patchDispatchArgsBuffer = new ComputeBuffer(3, sizeof(uint), ComputeBufferType.IndirectArguments | ComputeBufferType.Structured);
         dispatchArgsBuffer = new ComputeBuffer(3, sizeof(uint), ComputeBufferType.IndirectArguments | ComputeBufferType.Structured);
         suppressionBuffer = new ComputeBuffer(suppressionCapacity, SuppressionSphereStride, ComputeBufferType.Structured);
 
+        chunkBuffer.SetData(chunkBuildList.ToArray());
         patchBuffer.SetData(patchBuildList.ToArray());
         Array.Clear(clearedCounters, 0, clearedCounters.Length);
         countersBuffer.SetData(clearedCounters);
@@ -481,7 +587,15 @@ public sealed class PlanetGrassRenderer : IDisposable
         indirectArgs[2] = grassMesh.GetIndexStart(0);
         indirectArgs[3] = grassMesh.GetBaseVertex(0);
         indirectArgs[4] = 0;
-        argsBuffer.SetData(indirectArgs);
+        argsHighBuffer.SetData(indirectArgs);
+        indirectArgs[0] = lowDetailGrassMesh.GetIndexCount(0);
+        indirectArgs[2] = lowDetailGrassMesh.GetIndexStart(0);
+        indirectArgs[3] = lowDetailGrassMesh.GetBaseVertex(0);
+        argsLowBuffer.SetData(indirectArgs);
+        dispatchArgs[0] = (uint)Mathf.CeilToInt((float)Mathf.Max(1, maxPatchesPerChunk) / PatchCullThreadGroupSize);
+        dispatchArgs[1] = 1;
+        dispatchArgs[2] = 1;
+        patchDispatchArgsBuffer.SetData(dispatchArgs);
         dispatchArgs[0] = (uint)Mathf.CeilToInt((float)maxCandidatesPerPatch / BladeThreadGroupSize);
         dispatchArgs[1] = 1;
         dispatchArgs[2] = 1;
@@ -490,11 +604,15 @@ public sealed class PlanetGrassRenderer : IDisposable
         UploadSuppressionSpheresIfNeeded();
         diagnosticsFrameCountdown = 0;
 
-        EstimatedGpuMemoryMegabytes = ((long)patchCount * GrassPatchStride
+        EstimatedGpuMemoryMegabytes = ((long)chunkCount * GrassChunkStride
+            + (long)visibleChunkCapacity * sizeof(uint)
+            + (long)patchCount * GrassPatchStride
             + (long)visiblePatchCapacity * sizeof(uint)
-            + (long)visibleBladeCapacity * VisibleBladeStride
+            + (long)visibleBladeHighCapacity * VisibleBladeStride
+            + (long)visibleBladeLowCapacity * VisibleBladeStride
             + (long)CounterCount * sizeof(uint)
-            + sizeof(uint) * 5L
+            + sizeof(uint) * 10L
+            + sizeof(uint) * 3L
             + sizeof(uint) * 3L
             + (long)suppressionCapacity * SuppressionSphereStride) / (1024f * 1024f);
     }
@@ -502,11 +620,16 @@ public sealed class PlanetGrassRenderer : IDisposable
     private void ReleaseBuffers()
     {
         counterReadbackPending = false;
+        ReleaseBuffer(ref chunkBuffer);
+        ReleaseBuffer(ref visibleChunkBuffer);
         ReleaseBuffer(ref patchBuffer);
         ReleaseBuffer(ref visiblePatchBuffer);
-        ReleaseBuffer(ref visibleBladeBuffer);
+        ReleaseBuffer(ref visibleBladeHighBuffer);
+        ReleaseBuffer(ref visibleBladeLowBuffer);
         ReleaseBuffer(ref countersBuffer);
-        ReleaseBuffer(ref argsBuffer);
+        ReleaseBuffer(ref argsHighBuffer);
+        ReleaseBuffer(ref argsLowBuffer);
+        ReleaseBuffer(ref patchDispatchArgsBuffer);
         ReleaseBuffer(ref dispatchArgsBuffer);
         ReleaseBuffer(ref suppressionBuffer);
     }
@@ -538,8 +661,6 @@ public sealed class PlanetGrassRenderer : IDisposable
     {
         Array.Clear(clearedCounters, 0, clearedCounters.Length);
         countersBuffer.SetData(clearedCounters);
-        indirectArgs[1] = 0;
-        argsBuffer.SetData(indirectArgs);
 
         float renderDistance = ResolveRenderDistance();
         float fadeBand = Mathf.Max(1f, config.fadeBandMeters);
@@ -550,8 +671,9 @@ public sealed class PlanetGrassRenderer : IDisposable
             ? -Mathf.Sqrt(1f - Mathf.Clamp01((planetRadius * planetRadius) / (camDist * camDist)))
             : 0f;
 
-        SetSharedComputeBuffers(cullPatchesKernelIndex);
-        cullingShader.SetInt("_PatchCount", patchCount);
+        SetSharedComputeBuffers(cullChunksKernelIndex);
+        cullingShader.SetInt("_ChunkCount", chunkCount);
+        cullingShader.SetInt("_VisibleChunkCapacity", visibleChunkCapacity);
         cullingShader.SetInt("_VisiblePatchCapacity", visiblePatchCapacity);
         cullingShader.SetVectorArray("_FrustumPlanes", planeData);
         cullingShader.SetMatrix("_PlanetLocalToWorld", localToWorld);
@@ -562,11 +684,23 @@ public sealed class PlanetGrassRenderer : IDisposable
         cullingShader.SetFloat("_BacksideCosThreshold", backsideThreshold);
         cullingShader.SetVector("_LodDistances", new Vector4(ResolveLod0(), ResolveLod1(), renderDistance, 0f));
         cullingShader.SetFloat("_MinCoverage", Mathf.Max(0f, config.minPatchCoverage));
-        cullingShader.Dispatch(cullPatchesKernelIndex, Mathf.CeilToInt((float)patchCount / PatchCullThreadGroupSize), 1, 1);
+        cullingShader.Dispatch(cullChunksKernelIndex, Mathf.CeilToInt((float)chunkCount / PatchCullThreadGroupSize), 1, 1);
+
+        cullingShader.SetBuffer(preparePatchDispatchKernelIndex, GrassCountersProperty, countersBuffer);
+        cullingShader.SetBuffer(preparePatchDispatchKernelIndex, PatchDispatchArgsProperty, patchDispatchArgsBuffer);
+        cullingShader.SetInt("_VisibleChunkCapacity", visibleChunkCapacity);
+        cullingShader.SetInt("_MaxPatchesPerChunk", Mathf.Max(1, maxPatchesPerChunk));
+        cullingShader.Dispatch(preparePatchDispatchKernelIndex, 1, 1, 1);
+
+        SetSharedComputeBuffers(cullPatchesInChunksKernelIndex);
+        cullingShader.SetInt("_VisibleChunkCapacity", visibleChunkCapacity);
+        cullingShader.SetInt("_VisiblePatchCapacity", visiblePatchCapacity);
+        cullingShader.DispatchIndirect(cullPatchesInChunksKernelIndex, patchDispatchArgsBuffer, 0);
 
         SetSharedComputeBuffers(generateBladesKernelIndex);
         cullingShader.SetInt("_VisiblePatchCapacity", visiblePatchCapacity);
-        cullingShader.SetInt("_VisibleBladeCapacity", visibleBladeCapacity);
+        cullingShader.SetInt("_VisibleBladeHighCapacity", visibleBladeHighCapacity);
+        cullingShader.SetInt("_VisibleBladeLowCapacity", visibleBladeLowCapacity);
         cullingShader.SetInt("_MaxCandidatesPerPatch", maxCandidatesPerPatch);
         cullingShader.SetInt("_SuppressionCount", Mathf.Min(suppressionSpheres.Count, suppressionCapacity));
         cullingShader.SetVector("_LodRatios", new Vector4(
@@ -588,43 +722,51 @@ public sealed class PlanetGrassRenderer : IDisposable
         cullingShader.DispatchIndirect(generateBladesKernelIndex, dispatchArgsBuffer, 0);
 
         cullingShader.SetBuffer(finalizeDrawKernelIndex, GrassCountersProperty, countersBuffer);
-        cullingShader.SetBuffer(finalizeDrawKernelIndex, DrawArgsProperty, argsBuffer);
-        cullingShader.SetInt("_VisibleBladeCapacity", visibleBladeCapacity);
+        cullingShader.SetBuffer(finalizeDrawKernelIndex, DrawArgsHighProperty, argsHighBuffer);
+        cullingShader.SetBuffer(finalizeDrawKernelIndex, DrawArgsLowProperty, argsLowBuffer);
+        cullingShader.SetInt("_VisibleBladeHighCapacity", visibleBladeHighCapacity);
+        cullingShader.SetInt("_VisibleBladeLowCapacity", visibleBladeLowCapacity);
         cullingShader.Dispatch(finalizeDrawKernelIndex, 1, 1, 1);
     }
 
     private void SetSharedComputeBuffers(int kernelIndex)
     {
+        cullingShader.SetBuffer(kernelIndex, GrassChunksProperty, chunkBuffer);
+        cullingShader.SetBuffer(kernelIndex, VisibleChunkIndicesProperty, visibleChunkBuffer);
         cullingShader.SetBuffer(kernelIndex, GrassPatchesProperty, patchBuffer);
         cullingShader.SetBuffer(kernelIndex, VisiblePatchIndicesProperty, visiblePatchBuffer);
-        cullingShader.SetBuffer(kernelIndex, VisibleGrassBladesProperty, visibleBladeBuffer);
+        cullingShader.SetBuffer(kernelIndex, VisibleGrassBladesHighProperty, visibleBladeHighBuffer);
+        cullingShader.SetBuffer(kernelIndex, VisibleGrassBladesLowProperty, visibleBladeLowBuffer);
         cullingShader.SetBuffer(kernelIndex, GrassCountersProperty, countersBuffer);
+        cullingShader.SetBuffer(kernelIndex, DrawArgsHighProperty, argsHighBuffer);
+        cullingShader.SetBuffer(kernelIndex, DrawArgsLowProperty, argsLowBuffer);
+        cullingShader.SetBuffer(kernelIndex, PatchDispatchArgsProperty, patchDispatchArgsBuffer);
         cullingShader.SetBuffer(kernelIndex, DispatchArgsProperty, dispatchArgsBuffer);
         cullingShader.SetBuffer(kernelIndex, SuppressionSpheresProperty, suppressionBuffer);
     }
 
     private void DrawGrass(Camera camera, Matrix4x4 localToWorld, float maxWorldScale)
     {
-        propertyBlock.Clear();
-        propertyBlock.SetBuffer(VisibleGrassBladesProperty, visibleBladeBuffer);
-        propertyBlock.SetMatrix("_PlanetLocalToWorld", localToWorld);
-
         float drawRadius = (planetSettings.radius + PositiveElevation + MaxGrassScale * 4f) * maxWorldScale;
         Bounds drawBounds = new Bounds(planetWorldCenter, Vector3.one * drawRadius * 2f);
-        Graphics.DrawMeshInstancedIndirect(
-            grassMesh,
-            0,
-            grassMaterial,
-            drawBounds,
-            argsBuffer,
-            0,
-            propertyBlock,
-            config.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off,
-            config.receiveShadows,
-            config.layer,
-            camera);
+        Matrix4x4 highLodMeshToBladeLocal = Matrix4x4.Rotate(Quaternion.Euler(config.highLodMeshRotationOffsetEuler));
+        Matrix4x4 lowLodMeshToBladeLocal = Matrix4x4.Rotate(Quaternion.Euler(config.lowLodMeshRotationOffsetEuler));
 
-        DrawCallCount = 1;
+        propertyBlock.Clear();
+        propertyBlock.SetBuffer(VisibleGrassBladesProperty, visibleBladeHighBuffer);
+        propertyBlock.SetMatrix("_PlanetLocalToWorld", localToWorld);
+        propertyBlock.SetMatrix(GrassMeshToBladeLocalProperty, highLodMeshToBladeLocal);
+        Graphics.DrawMeshInstancedIndirect(grassMesh, 0, grassMaterial, drawBounds, argsHighBuffer, 0, propertyBlock,
+            config.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off, config.receiveShadows, config.layer, camera);
+
+        propertyBlock.Clear();
+        propertyBlock.SetBuffer(VisibleGrassBladesProperty, visibleBladeLowBuffer);
+        propertyBlock.SetMatrix("_PlanetLocalToWorld", localToWorld);
+        propertyBlock.SetMatrix(GrassMeshToBladeLocalProperty, lowLodMeshToBladeLocal);
+        Graphics.DrawMeshInstancedIndirect(lowDetailGrassMesh, 0, grassMaterial, drawBounds, argsLowBuffer, 0, propertyBlock,
+            config.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off, config.receiveShadows, config.layer, camera);
+
+        DrawCallCount = 2;
     }
 
     private void UpdateCounterReadback()
@@ -647,14 +789,19 @@ public sealed class PlanetGrassRenderer : IDisposable
                 NativeArray<uint> data = counterReadback.GetData<uint>();
                 if (data.Length >= 2)
                 {
-                    activePatchCount = (int)Math.Min(data[0], (uint)visiblePatchCapacity);
-                    VisibleInstanceCount = Math.Min(data[1], (uint)visibleBladeCapacity);
-                    if (data.Length >= 4)
+                    int visibleChunks = (int)Math.Min(data[0], (uint)visibleChunkCapacity);
+                    activePatchCount = (int)Math.Min(data[1], (uint)visiblePatchCapacity);
+                    long highCount = Math.Min(data[2], (uint)visibleBladeHighCapacity);
+                    long lowCount = Math.Min(data[3], (uint)visibleBladeLowCapacity);
+                    VisibleInstanceCount = highCount + lowCount;
+                    if (data.Length >= CounterCount)
                     {
-                        uint candidateGroups = data[2];
-                        uint patchGroups = data[3];
-                        if (activePatchCount == 0 || VisibleInstanceCount >= visibleBladeCapacity)
-                            Debug.Log($"Grass diagnostics: visiblePatches={activePatchCount}/{visiblePatchCapacity}, blades={VisibleInstanceCount}/{visibleBladeCapacity}, candidateGroups={candidateGroups}, patchGroups={patchGroups}, maxCandidatesPerPatch={maxCandidatesPerPatch}", config);
+                        uint highCapHits = data[4];
+                        uint lowCapHits = data[5];
+                        uint candidateGroups = data[6];
+                        uint patchDispatchY = data[7];
+                        if (activePatchCount == 0 || highCapHits > 0 || lowCapHits > 0)
+                            Debug.Log($"Grass diagnostics: chunks={visibleChunks}/{visibleChunkCapacity}, patches={activePatchCount}/{visiblePatchCapacity}, high={highCount}/{visibleBladeHighCapacity}, low={lowCount}/{visibleBladeLowCapacity}, capHits(H/L)={highCapHits}/{lowCapHits}, patchDispatchY={patchDispatchY}, candidateGroups={candidateGroups}, maxPatchesPerChunk={maxPatchesPerChunk}, maxCandidatesPerPatch={maxCandidatesPerPatch}, estVramMB={EstimatedGpuMemoryMegabytes:0.0}", config);
                     }
                 }
             }
@@ -756,6 +903,11 @@ public sealed class PlanetGrassRenderer : IDisposable
 
         if (material.HasProperty("_CullMode") && sourceMaterial.HasProperty("_Cull") && !sourceMaterial.HasProperty("_CullMode"))
             material.SetFloat("_CullMode", sourceMaterial.GetFloat("_Cull"));
+
+        if (material.HasProperty("_CullMode"))
+            material.SetFloat("_CullMode", (float)CullMode.Off);
+        if (material.HasProperty("_Cull"))
+            material.SetFloat("_Cull", (float)CullMode.Off);
 
         material.DisableKeyword("_ALPHATEST_ON");
         return material;
@@ -870,6 +1022,16 @@ public sealed class PlanetGrassRenderer : IDisposable
         public Vector3 Normal;
         public Color Color;
         public float Coverage;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GrassChunkGpu
+    {
+        public Vector4 CenterRadius;
+        public uint PatchStart;
+        public uint PatchCount;
+        public uint Padding0;
+        public uint Padding1;
     }
 
     [StructLayout(LayoutKind.Sequential)]

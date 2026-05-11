@@ -14,6 +14,7 @@ public class PlanetGrassSystem : MonoBehaviour
 
     [Header("Assets")]
     public Mesh grassMesh;
+    public Mesh lowDetailGrassMesh;
     public Material grassMaterial;
 
     [Header("Generation")]
@@ -34,6 +35,10 @@ public class PlanetGrassSystem : MonoBehaviour
     [Header("Rendering")]
     public Vector3 lodDistances = new Vector3(60f, 120f, 220f);
     public Vector3 lodRatios = new Vector3(1f, 0.5f, 0.2f);
+    [Tooltip("Optional raw mesh axis correction (degrees) for the high LOD mesh. Common FBX fixes are +/-90 on X.")]
+    public Vector3 highLodMeshRotationOffsetEuler = Vector3.zero;
+    [Tooltip("Optional raw mesh axis correction (degrees) for the low LOD mesh. Common FBX fixes are +/-90 on X.")]
+    public Vector3 lowLodMeshRotationOffsetEuler = Vector3.zero;
     [Min(1f)] public float fadeBandMeters = 15f;
     public bool castShadows = false;
     public bool receiveShadows = true;
@@ -43,7 +48,9 @@ public class PlanetGrassSystem : MonoBehaviour
 
     [Header("GPU Budgets")]
     [Min(1)] public int visiblePatchCapacity = 4096;
-    [Min(1)] public int visibleBladeCapacity = 350000;
+    [Min(1)] public int highLodVisibleBladeCapacity = 350000;
+    [Min(1)] public int lowLodVisibleBladeCapacity = 700000;
+    [Range(1, 32)] public int patchesPerChunkAxis = 8;
     [Min(0)] public int maxSuppressionSpheres = 128;
 
     [Header("Diagnostics")]

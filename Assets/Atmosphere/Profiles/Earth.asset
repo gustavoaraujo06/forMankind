@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AtmosphereProfile
   atmosphereHeight: 800
   spaceColor: {r: 0, g: 0, b: 0, a: 1}
-  spaceSkybox: {fileID: 0}
+  spaceSkybox: {fileID: 8900000, guid: 28901f1604269c04b97d1d558a37c6ed, type: 3}
   atmosphereDensity: 0.22
   exposure: 0.8
   aerialPerspectiveStrength: 0.06

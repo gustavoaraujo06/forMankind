@@ -578,6 +578,7 @@ GameObject:
   - component: {fileID: 651805108}
   - component: {fileID: 651805107}
   - component: {fileID: 651805109}
+  - component: {fileID: 651805110}
   m_Layer: 0
   m_Name: Planet
   m_TagString: Untagged
@@ -641,6 +642,38 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &651805110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 651805106}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78e9de938c044c14b9d345062ce4bb33, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetGrassSystem
+  planet: {fileID: 651805107}
+  generateOnPlanetGenerated: 1
+  renderGrass: 1
+  grassMesh: {fileID: 4300000, guid: e68b6c82cf214b0459e1747830dedb12, type: 3}
+  grassMaterial: {fileID: 2100000, guid: 673823d64c319b54f8ad2a6118d6a888, type: 2}
+  chunkResolution: 48
+  densityPerSquareMeter: 0.12
+  maxInstancesPerChunk: 256
+  minLandHeight: 0.06
+  minPlainMask: 0.2
+  maxSlope: 0.65
+  surfaceOffset: 0.03
+  worldScaleRange: {x: 0.8, y: 1.35}
+  fullDensityDistance: 120
+  renderDistance: 220
+  maxVisibleInstances: 45000
+  castShadows: 1
+  receiveShadows: 1
+  layer: 0
+  targetCamera: {fileID: 330585545}
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Stopwatch = System.Diagnostics.Stopwatch;
+using Unity.Collections;
+using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -128,6 +130,8 @@ public class ProceduralPlanet : MonoBehaviour
 
         Stopwatch colliderStopwatch = Stopwatch.StartNew();
 
+        PrebakeFaceColliderMeshes(meshes);
+
         for (int i = 0; i < faceNormals.Length; i++)
         {
             Vector3 faceNormal = faceNormals[i];
@@ -141,6 +145,37 @@ public class ProceduralPlanet : MonoBehaviour
         colliderStopwatch.Stop();
         colliderMilliseconds = colliderStopwatch.Elapsed.TotalMilliseconds;
         return stats;
+    }
+
+    private void PrebakeFaceColliderMeshes(Mesh[] meshes)
+    {
+        if (!settings.addTerrainColliders || meshes == null || meshes.Length == 0)
+            return;
+
+        NativeArray<EntityId> meshIds = new NativeArray<EntityId>(meshes.Length, Allocator.TempJob);
+        try
+        {
+            for (int i = 0; i < meshes.Length; i++)
+                meshIds[i] = meshes[i] != null ? meshes[i].GetEntityId() : default;
+
+            new BakeFaceColliderJob { MeshIds = meshIds }.Schedule(meshIds.Length, 1).Complete();
+        }
+        finally
+        {
+            meshIds.Dispose();
+        }
+    }
+
+    private struct BakeFaceColliderJob : IJobParallelFor
+    {
+        [ReadOnly] public NativeArray<EntityId> MeshIds;
+
+        public void Execute(int index)
+        {
+            EntityId meshId = MeshIds[index];
+            if (!meshId.Equals(default(EntityId)))
+                Physics.BakeMesh(meshId, false);
+        }
     }
 
     private PlanetMeshBuildStats GenerateWater()
@@ -353,7 +388,7 @@ public class ProceduralPlanet : MonoBehaviour
         MeshFilter[] meshFilters = generatedRoot.GetComponentsInChildren<MeshFilter>();
         for (int i = 0; i < meshFilters.Length; i++)
         {
-            if (meshFilters[i].sharedMesh != null)
+            if (IsGeneratedPlanetMesh(meshFilters[i].sharedMesh))
                 DestroyGeneratedObject(meshFilters[i].sharedMesh);
         }
 
@@ -368,6 +403,13 @@ public class ProceduralPlanet : MonoBehaviour
             DestroyGeneratedObject(fallbackWaterMaterial);
             fallbackWaterMaterial = null;
         }
+    }
+
+    private bool IsGeneratedPlanetMesh(Mesh mesh)
+    {
+        return mesh != null
+            && (mesh.name.StartsWith("Planet Terrain Face", StringComparison.Ordinal)
+                || mesh.name == "Planet Water");
     }
 
     private void DestroyGeneratedObject(UnityEngine.Object objectToDestroy)

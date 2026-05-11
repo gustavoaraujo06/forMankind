@@ -16,3 +16,12 @@
 - Runtime vegetation generation should not require users to alter source `TreeSettings` assets; clone procedural settings for the generation pass and enable runtime-generation flags on the temporary clone.
 - Runtime scatter systems need clear rejection diagnostics and a missed-event recovery path; otherwise lifecycle/order issues or over-restrictive procedural rules look identical to "nothing spawned".
 - Instanced procedural meshes using a custom shader need actual shader instancing support (`#pragma multi_compile_instancing` plus instance setup macros), not just `Material.enableInstancing` on the C# side.
+- "Generated once" for world vegetation means deterministic runtime world-build/loading generation, not editor baking; avoid `AssetDatabase`, saved generated meshes, and editor prefab assumptions unless explicitly requested.
+- When Unity build verification is needed for this project, ask the user to run/check the Unity build instead of launching a competing batchmode instance, because the project is usually open in the Editor.
+- Verify the active Unity scene and asset references before diagnosing visual bugs; recovery scenes may intentionally contain the user's latest working setup even when normal scenes differ.
+- For vegetation wind color, do not mix per-instance random phase into the color modulation field unless explicitly requested; it reads as static blade color variance instead of wind passing through grass.
+- Vegetation suitability range masks with lower bound `0` must treat exact-zero biome masks as accepted; fading up from zero rejects ordinary plains where mountain/plateau/canyon masks are intentionally `0`.
+- Spherical planet trees should orient their local up axis from planet center to placement position, not from terrain normals; terrain normals can make trunks lean on slopes even though trees should grow against planet gravity.
+- Imported prefab/model up axes can differ from Unity `+Y`; vegetation scatter should support automatic model-axis alignment or an explicit per-definition rotation offset instead of relying on prefab root rotation hacks.
+- Procedural tube mesh winding depends on transported frame handedness; use a frame convention that matches the triangle order, or generated trees can be inside-out even when vertex normals point outward.
+- Do not treat exploratory/test profile assets as production-authored content just because they have a species name; replace or curate them explicitly when the user asks for real profile libraries.

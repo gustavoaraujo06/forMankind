@@ -1,0 +1,203 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10f4158d98c449f69fd71df36579c3d3, type: 3}
+  m_Name: Ancient Oak Monarch
+  m_EditorClassIdentifier: Assembly-CSharp::FractalTreeProfile
+  displayName: Ancient Oak Monarch
+  enabled: 1
+  variantCount: 10
+  seedOffset: 2207
+  barkMaterial: {fileID: 2100000, guid: 1b3a01a4fa4b7bb47979bf853eabdaf8, type: 2}
+  foliageMaterial: {fileID: 2100000, guid: 34fbc92e6d386774da80ab4762b889f9, type: 2}
+  leafMesh: {fileID: 0}
+  densityPerSquareMeter: 0.0008
+  minimumSpacing: 18
+  scaleRange: {x: 0.85, y: 1.25}
+  maxSlope: 0.38
+  landHeightRange: {x: 0.08, y: 0.58}
+  moistureRange: {x: 0.38, y: 0.92}
+  temperatureRange: {x: 0.22, y: 0.78}
+  plainMaskRange: {x: 0.18, y: 1}
+  mountainMaskRange: {x: 0, y: 0.35}
+  plateauMaskRange: {x: 0, y: 0.45}
+  canyonMaskRange: {x: 0, y: 0.25}
+  suitabilityBlend: 0.08
+  forestNoiseScale: 7
+  forestNoiseThreshold: 0.27
+  forestNoiseBlend: 0.22
+  leafColorMin: {r: 0.07, g: 0.34, b: 0.08, a: 1}
+  leafColorMax: {r: 0.2, g: 0.58, b: 0.12, a: 1}
+  trunkColor: {r: 0.42, g: 0.27, b: 0.16, a: 1}
+  activatePrefabForInteraction: 1
+  addGeneratedCapsuleCollider: 1
+  generatedColliderRadius: 0
+  generatedColliderHeight: 0
+  generatedColliderCenterY: 0
+  maxDepth: 7
+  fractal:
+    trunkLength: 11
+    trunkRadius: 0.85
+    trunkTipRadiusScale: 0.55
+    lengthDecay: {x: 0.6, y: 0.78}
+    radiusDecay: {x: 0.55, y: 0.74}
+    branchAngleDegrees: {x: 38, y: 62}
+    azimuthJitterDegrees: {x: -32, y: 32}
+    childStartRange: {x: 0.28, y: 0.95}
+    childrenAtDepth0: {x: 4, y: 7}
+    childrenAtDepthN: {x: 2, y: 4}
+    radialOutTropism: 0.32
+    gravityDroop: 0.12
+    curvature: 0.32
+    twist: 0.18
+    noiseAmplitude: 0.2
+    terminalRadius: 0.024
+    terminalLength: 0.26
+    radiusConservation: 0.85
+  architecture:
+    bands:
+    - fromDepth: 0
+      toDepth: 0
+      strategy: 0
+      sympodial:
+        successorCount: 3
+        dominanceRatio: 0.85
+        forkAngleDegrees: {x: 28, y: 50}
+        verticalReorientation: 0.25
+        coplanar: 0
+      whorled:
+        whorlSpacingNormalized: 0.18
+        branchesPerWhorl: 5
+        whorlAngleDegrees: {x: 45, y: 75}
+        azimuthJitterDegrees: {x: -12, y: 12}
+        perWhorlAzimuthOffset: 0.5
+        startHeightNormalized: 0.18
+      multiStem:
+        stemCount: 4
+        stemSpreadDegrees: {x: 8, y: 22}
+        stemBaseRadiusFraction: 0.85
+        baseClumpRadius: 0.18
+        perStemLengthJitter: 0.18
+      columnar:
+        narrowAngleDegrees: 12
+        lengthDecay: {x: 0.62, y: 0.82}
+        radiusDecay: {x: 0.42, y: 0.62}
+        verticalBias: 0.85
+        childrenPerLevel: {x: 3, y: 5}
+        childStartRange: {x: 0.18, y: 0.96}
+      palmate:
+        crownRadius: 2.4
+        frondCount: 22
+        frondLength: {x: 2, y: 3.2}
+        frondPitchDegrees: 38
+        frondDroop: 0.35
+    - fromDepth: 1
+      toDepth: 12
+      strategy: 1
+      sympodial:
+        successorCount: 3
+        dominanceRatio: 0.78
+        forkAngleDegrees: {x: 30, y: 55}
+        verticalReorientation: 0.2
+        coplanar: 0
+      whorled:
+        whorlSpacingNormalized: 0.18
+        branchesPerWhorl: 5
+        whorlAngleDegrees: {x: 45, y: 75}
+        azimuthJitterDegrees: {x: -12, y: 12}
+        perWhorlAzimuthOffset: 0.5
+        startHeightNormalized: 0.18
+      multiStem:
+        stemCount: 4
+        stemSpreadDegrees: {x: 8, y: 22}
+        stemBaseRadiusFraction: 0.85
+        baseClumpRadius: 0.18
+        perStemLengthJitter: 0.18
+      columnar:
+        narrowAngleDegrees: 12
+        lengthDecay: {x: 0.62, y: 0.82}
+        radiusDecay: {x: 0.42, y: 0.62}
+        verticalBias: 0.85
+        childrenPerLevel: {x: 3, y: 5}
+        childStartRange: {x: 0.18, y: 0.96}
+      palmate:
+        crownRadius: 2.4
+        frondCount: 22
+        frondLength: {x: 2, y: 3.2}
+        frondPitchDegrees: 38
+        frondDroop: 0.35
+    weeping:
+      enabled: 0
+      archThreshold: 0.4
+      droopStrength: 0.6
+      archCurvature: 1
+      minDepth: 1
+    reiteration:
+      enabled: 1
+      probabilityPerBranch: 0.1
+      miniTreeDepth: 2
+      miniTreeScale: 0.4
+      minDepth: 2
+    apicalGradient:
+      enabled: 1
+      tipWeakening: 0.5
+      baseStrengthening: 0.35
+    crownEnvelope:
+      shape: 2
+      pullStrength: 0.45
+      targetHeight: 12
+      targetRadius: 11
+      verticalCenter: 0.65
+    phyllotaxis:
+      mode: 0
+      kForWhorled: 3
+  bark:
+    trunkRadialSegments: 20
+    branchRadialSegments: 12
+    minSamplesPerBranch: 6
+    samplesPerMeter: 3.6
+    uvMetersPerTile: 2.4
+    resetVPerBranch: 0
+    branchCollarLength: 0.4
+    branchCollarRadiusScale: 1.7
+  foliage:
+    mode: 1
+    clusters:
+      scaleRange: {x: 0.95, y: 1.4}
+      radiusRange: {x: 0.7, y: 1.25}
+      cardsPerTerminal: {x: 14, y: 22}
+      cardSize: 0.46
+      sphericalNormalStrength: 0.92
+      radialUpWeight: 0.5
+      forwardWeight: 0.55
+      terminalOffset: 0.06
+      axisScale: {x: 1.4, y: 0.95, z: 1.4}
+      edgeFadeStrength: 0.72
+      interiorTint: {r: 0.035, g: 0.11, b: 0.05, a: 1}
+      interiorTintStrength: 0.45
+    pineShell:
+      startHeightNormalized: 0.18
+      radialSegments: 12
+      needleLength: 0.46
+      needleRadiusScale: 0.86
+      uvMetersPerTile: 1.4
+      trunkCoverage: 0.62
+      branchCoverage: 1
+      silhouetteNoise: 0.22
+      normalOutwardBias: 0.86
+  lod:
+    lod0Quality: 1
+    lod1Quality: 0.6
+    lod2Quality: 0.36
+  budget:
+    maxSegments: 3600
+    maxNodes: 70000
+    maxMeshVertices: 620000

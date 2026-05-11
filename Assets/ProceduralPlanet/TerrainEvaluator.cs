@@ -193,7 +193,7 @@ public class TerrainEvaluator
         if (!isLand)
             return OceanBiomeId;
 
-        if (landHeight01 < 0.12f)
+        if (landHeight01 < 0.05f)
             return BeachBiomeId;
 
         if (landHeight01 > 0.78f && temperature01 < 0.48f)

@@ -99,7 +99,7 @@ public class AtmosphereRendererFeature : ScriptableRendererFeature
             {
                 passData.material = _material;
                 passData.source   = activeColor;
-                passData.depth    = resourceData.cameraDepthTexture;
+                passData.depth    = resourceData.activeDepthTexture;
 
                 builder.UseTexture(activeColor);
                 if (passData.depth.IsValid())
@@ -157,8 +157,10 @@ public class AtmosphereRendererFeature : ScriptableRendererFeature
             var cmd         = CommandBufferPool.Get("AtmosphereEffect");
 #pragma warning disable CS0618
             var colorTarget = renderingData.cameraData.renderer.cameraColorTargetHandle;
+            var depthTarget = renderingData.cameraData.renderer.cameraDepthTargetHandle;
 #pragma warning restore CS0618
 
+            cmd.SetGlobalTexture(s_DepthTex, depthTarget);
             Blitter.BlitCameraTexture(cmd, colorTarget, _tempHandle, _material, 0);
             Blitter.BlitCameraTexture(cmd, _tempHandle, colorTarget);
 

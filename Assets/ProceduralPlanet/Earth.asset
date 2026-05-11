@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ced4946d13f9572499a4598e1db58099, type: 3}
   m_Name: Earth
   m_EditorClassIdentifier: Assembly-CSharp::PlanetSettings
-  radius: 4000
+  radius: 2000
   terrainResolution: 256
   noise:
     seed: 1
-    continentScale: 1.25
+    continentScale: 0.8
     continentOctaves: 3
     continentPersistence: 0.34
     continentLacunarity: 1.75
@@ -32,7 +32,7 @@ MonoBehaviour:
     detailLacunarity: 1.55
     detailStrength: 0.008
     plainUndulationStrength: 0.008
-    mountainStart: 0.34
+    mountainStart: 0.42
     mountainBlend: 0.52
     mountainSharpness: 2.5
     mountainChainScale: 1.65
@@ -46,13 +46,13 @@ MonoBehaviour:
     cliffStrength: 0.08
     canyonStrength: 0.025
     canyonScale: 2.8
-    moistureScale: 3.1
-    temperatureScale: 2.25
-    seaLevel: 0.5
-    coastBlend: 0.075
+    moistureScale: 10
+    temperatureScale: 1.5
+    seaLevel: 0.46
+    coastBlend: 0.04
     elevationStrength: 900
     oceanDepthStrength: 360
-  terrainMaterial: {fileID: 0}
+  terrainMaterial: {fileID: 2100000, guid: cb5cb202de34e9d40839a7a0e332797c, type: 2}
   deepOceanColor: {r: 0.015, g: 0.04, b: 0.28, a: 1}
   shallowOceanColor: {r: 0.02, g: 0.78, b: 0.9, a: 1}
   beachColor: {r: 0.86, g: 0.75, b: 0.43, a: 1}
@@ -67,9 +67,9 @@ MonoBehaviour:
   generateWater: 1
   waterResolution: 128
   waterLevelOffset: 0.25
-  waterMaterial: {fileID: 0}
+  waterMaterial: {fileID: 2100000, guid: f93bc9b3f540e7d4096ea19c70f9386b, type: 2}
   configureCelestialBody: 1
-  bodyMass: 1000000
+  bodyMass: 500000
   atmosphereProfile: {fileID: 11400000, guid: 0da9e115ded6fe049a25fc905177ab13, type: 2}
   addTerrainColliders: 1
   terrainLayer: 0

@@ -1,0 +1,158 @@
+#pragma kernel ClearCounters
+#pragma kernel CullTrees
+#pragma kernel FinalizeTreeArgs
+
+#define TREE_THREAD_GROUP_SIZE 64
+#define TREE_FLAG_REMOVED 1u
+#define TREE_FLAG_INTERACTIVE_ACTIVE 2u
+
+struct TreeSourceInstanceGpu
+{
+    float4 LocalPositionScale;
+    float4 LocalUpYaw;
+    float4 GroundColor;
+    float4 LeafColor;
+    float4 TrunkColor;
+    float4 BucketData;   // x=shadow bucket, y=render LOD count, z=flags
+    float4 BucketLodIndices; // x=lod0, y=lod1, z=lod2, w=lod3
+    float4 CullingData;  // x=local bounds radius
+};
+
+struct VisibleTreeInstanceGpu
+{
+    float4 LocalPositionScale;
+    float4 LocalUpYaw;
+    float4 GroundColor;
+    float4 LeafColor;
+    float4 TrunkColor;
+};
+
+StructuredBuffer<TreeSourceInstanceGpu> _TreeInstances;
+RWStructuredBuffer<VisibleTreeInstanceGpu> _VisibleTreeInstances;
+RWStructuredBuffer<uint> _TreeCounters;
+RWStructuredBuffer<uint> _DrawArgs;
+StructuredBuffer<uint> _ArgsVisibilityBucketIndices;
+
+float4 _FrustumPlanes[6];
+float4x4 _PlanetLocalToWorld;
+float _PlanetMaxScale;
+float3 _CameraWorld;
+float3 _PlanetCenter;
+float _BacksideCosThreshold;
+float4 _LodDistances; // x=LOD0, y=LOD1, z=LOD2, w=render distance
+float _ShadowDistance;
+uint _TreeInstanceCount;
+uint _BucketCount;
+uint _DrawCallCount;
+uint _VisibleCapacityPerBucket;
+uint _CastShadows;
+
+float3 NormalizeOrFallback(float3 value, float3 fallback)
+{
+    float lenSq = dot(value, value);
+    return lenSq > 1e-6 ? value * rsqrt(lenSq) : normalize(fallback);
+}
+
+bool FrustumTest(float3 center, float radius)
+{
+    for (int i = 0; i < 6; i++)
+    {
+        if (dot(_FrustumPlanes[i].xyz, center) + _FrustumPlanes[i].w < -radius)
+            return false;
+    }
+
+    return true;
+}
+
+uint ResolveLod(float distanceMeters, uint renderLodCount)
+{
+    uint lod = 3u;
+    if (distanceMeters <= _LodDistances.x) lod = 0u;
+    else if (distanceMeters <= _LodDistances.y) lod = 1u;
+    else if (distanceMeters <= _LodDistances.z) lod = 2u;
+
+    return min(lod, max(1u, renderLodCount) - 1u);
+}
+
+void AppendVisible(uint bucketIndex, TreeSourceInstanceGpu source)
+{
+    if (bucketIndex >= _BucketCount || _VisibleCapacityPerBucket == 0u)
+        return;
+
+    uint writeIndex;
+    InterlockedAdd(_TreeCounters[bucketIndex], 1u, writeIndex);
+    if (writeIndex >= _VisibleCapacityPerBucket)
+        return;
+
+    uint visibleIndex = bucketIndex * _VisibleCapacityPerBucket + writeIndex;
+    VisibleTreeInstanceGpu visible;
+    visible.LocalPositionScale = source.LocalPositionScale;
+    visible.LocalUpYaw = source.LocalUpYaw;
+    visible.GroundColor = source.GroundColor;
+    visible.LeafColor = source.LeafColor;
+    visible.TrunkColor = source.TrunkColor;
+    _VisibleTreeInstances[visibleIndex] = visible;
+}
+
+[numthreads(TREE_THREAD_GROUP_SIZE, 1, 1)]
+void ClearCounters(uint3 id : SV_DispatchThreadID)
+{
+    uint bucketIndex = id.x;
+    if (bucketIndex >= _BucketCount)
+        return;
+
+    _TreeCounters[bucketIndex] = 0u;
+}
+
+[numthreads(TREE_THREAD_GROUP_SIZE, 1, 1)]
+void CullTrees(uint3 id : SV_DispatchThreadID)
+{
+    uint instanceIndex = id.x;
+    if (instanceIndex >= _TreeInstanceCount)
+        return;
+
+    TreeSourceInstanceGpu source = _TreeInstances[instanceIndex];
+    uint flags = (uint)round(source.BucketData.z);
+    if ((flags & TREE_FLAG_REMOVED) != 0u)
+        return;
+
+    float3 worldCenter = mul(_PlanetLocalToWorld, float4(source.LocalPositionScale.xyz, 1.0)).xyz;
+    float worldRadius = max(0.1, source.CullingData.x * _PlanetMaxScale);
+    float distanceToCamera = distance(worldCenter, _CameraWorld);
+    float distanceToTree = max(0.0, distanceToCamera - worldRadius);
+
+    float3 treeDirection = NormalizeOrFallback(worldCenter - _PlanetCenter, float3(0.0, 1.0, 0.0));
+    float3 cameraDirection = NormalizeOrFallback(_CameraWorld - _PlanetCenter, treeDirection);
+    bool passesBackside = dot(treeDirection, cameraDirection) >= _BacksideCosThreshold;
+    bool passesFrustum = FrustumTest(worldCenter, worldRadius);
+
+    if (passesBackside && passesFrustum && distanceToTree <= _LodDistances.w && (flags & TREE_FLAG_INTERACTIVE_ACTIVE) == 0u)
+    {
+        uint renderLodCount = (uint)max(1.0, round(source.BucketData.y));
+        uint lod = ResolveLod(distanceToCamera, renderLodCount);
+        float renderBucket = source.BucketLodIndices[lod];
+        if (renderBucket >= 0.0)
+        {
+            AppendVisible((uint)round(renderBucket), source);
+        }
+    }
+
+    if (_CastShadows != 0u && passesBackside && passesFrustum && distanceToTree <= _ShadowDistance)
+    {
+        float shadowBucket = source.BucketData.x;
+        if (shadowBucket >= 0.0)
+            AppendVisible((uint)round(shadowBucket), source);
+    }
+}
+
+[numthreads(TREE_THREAD_GROUP_SIZE, 1, 1)]
+void FinalizeTreeArgs(uint3 id : SV_DispatchThreadID)
+{
+    uint drawIndex = id.x;
+    if (drawIndex >= _DrawCallCount)
+        return;
+
+    uint bucketIndex = _ArgsVisibilityBucketIndices[drawIndex];
+    uint visibleCount = bucketIndex < _BucketCount ? min(_TreeCounters[bucketIndex], _VisibleCapacityPerBucket) : 0u;
+    _DrawArgs[drawIndex * 5u + 1u] = visibleCount;
+}

@@ -1,0 +1,168 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10f4158d98c449f69fd71df36579c3d3, type: 3}
+  m_Name: Solar Sailer
+  m_EditorClassIdentifier: Assembly-CSharp::FractalTreeProfile
+  displayName: Solar Sailer
+  enabled: 1
+  variantCount: 8
+  seedOffset: 12123
+  barkMaterial: {fileID: 2100000, guid: 1b3a01a4fa4b7bb47979bf853eabdaf8, type: 2}
+  foliageMaterial: {fileID: 2100000, guid: 34fbc92e6d386774da80ab4762b889f9, type: 2}
+  leafMesh: {fileID: 0}
+  densityPerSquareMeter: 0.00025
+  minimumSpacing: 26
+  scaleRange: {x: 0.85, y: 1.2}
+  maxSlope: 0.4
+  landHeightRange: {x: 0.05, y: 0.6}
+  moistureRange: {x: 0, y: 0.4}
+  temperatureRange: {x: 0.55, y: 1}
+  plainMaskRange: {x: 0.18, y: 1}
+  mountainMaskRange: {x: 0, y: 0.35}
+  plateauMaskRange: {x: 0, y: 0.75}
+  canyonMaskRange: {x: 0, y: 0.55}
+  suitabilityBlend: 0.09
+  forestNoiseScale: 5.5
+  forestNoiseThreshold: 0.48
+  forestNoiseBlend: 0.22
+  leafColorMin: {r: 0.75, g: 0.42, b: 0.08, a: 1}
+  leafColorMax: {r: 1, g: 0.78, b: 0.18, a: 1}
+  trunkColor: {r: 0.48, g: 0.34, b: 0.18, a: 1}
+  activatePrefabForInteraction: 1
+  addGeneratedCapsuleCollider: 1
+  generatedColliderRadius: 0
+  generatedColliderHeight: 0
+  generatedColliderCenterY: 0
+  maxDepth: 7
+  fractal:
+    trunkLength: 18
+    trunkRadius: 0.7
+    trunkTipRadiusScale: 0.42
+    lengthDecay: {x: 0.55, y: 0.78}
+    radiusDecay: {x: 0.5, y: 0.7}
+    branchAngleDegrees: {x: 45, y: 60}
+    azimuthJitterDegrees: {x: -10, y: 10}
+    childStartRange: {x: 0.3, y: 0.95}
+    childrenAtDepth0: {x: 8, y: 12}
+    childrenAtDepthN: {x: 2, y: 4}
+    radialOutTropism: 0.75
+    gravityDroop: 0.02
+    curvature: 0.85
+    twist: 0.4
+    noiseAmplitude: 0.06
+    terminalRadius: 0.024
+    terminalLength: 0.26
+    radiusConservation: 0.85
+  architecture:
+    bands:
+    - fromDepth: 0
+      toDepth: 12
+      strategy: 0
+      sympodial:
+        successorCount: 3
+        dominanceRatio: 0.85
+        forkAngleDegrees: {x: 28, y: 50}
+        verticalReorientation: 0.25
+        coplanar: 0
+      whorled:
+        whorlSpacingNormalized: 0.18
+        branchesPerWhorl: 5
+        whorlAngleDegrees: {x: 45, y: 75}
+        azimuthJitterDegrees: {x: -12, y: 12}
+        perWhorlAzimuthOffset: 0.5
+        startHeightNormalized: 0.18
+      multiStem:
+        stemCount: 4
+        stemSpreadDegrees: {x: 8, y: 22}
+        stemBaseRadiusFraction: 0.85
+        baseClumpRadius: 0.18
+        perStemLengthJitter: 0.18
+      columnar:
+        narrowAngleDegrees: 12
+        lengthDecay: {x: 0.62, y: 0.82}
+        radiusDecay: {x: 0.42, y: 0.62}
+        verticalBias: 0.85
+        childrenPerLevel: {x: 3, y: 5}
+        childStartRange: {x: 0.18, y: 0.96}
+      palmate:
+        crownRadius: 2.4
+        frondCount: 22
+        frondLength: {x: 2, y: 3.2}
+        frondPitchDegrees: 38
+        frondDroop: 0.35
+    weeping:
+      enabled: 0
+      archThreshold: 0.4
+      droopStrength: 0.6
+      archCurvature: 1
+      minDepth: 1
+    reiteration:
+      enabled: 0
+      probabilityPerBranch: 0.05
+      miniTreeDepth: 2
+      miniTreeScale: 0.45
+      minDepth: 1
+    apicalGradient:
+      enabled: 0
+      tipWeakening: 0.4
+      baseStrengthening: 0.2
+    crownEnvelope:
+      shape: 0
+      pullStrength: 0.3
+      targetHeight: 16
+      targetRadius: 10
+      verticalCenter: 0.65
+    phyllotaxis:
+      mode: 0
+      kForWhorled: 3
+  bark:
+    trunkRadialSegments: 18
+    branchRadialSegments: 12
+    minSamplesPerBranch: 8
+    samplesPerMeter: 4
+    uvMetersPerTile: 2.4
+    resetVPerBranch: 0
+    branchCollarLength: 0.32
+    branchCollarRadiusScale: 1.4
+  foliage:
+    mode: 2
+    clusters:
+      scaleRange: {x: 0.8, y: 1.25}
+      radiusRange: {x: 0.45, y: 0.95}
+      cardsPerTerminal: {x: 7, y: 13}
+      cardSize: 0.34
+      sphericalNormalStrength: 0.92
+      radialUpWeight: 0.48
+      forwardWeight: 0.52
+      terminalOffset: 0.08
+      axisScale: {x: 1, y: 0.72, z: 1}
+      edgeFadeStrength: 0.52
+      interiorTint: {r: 0.18, g: 0.1, b: 0.025, a: 1}
+      interiorTintStrength: 0.3
+    pineShell:
+      startHeightNormalized: 0.05
+      radialSegments: 18
+      needleLength: 0.9
+      needleRadiusScale: 1.1
+      uvMetersPerTile: 1.6
+      trunkCoverage: 0.4
+      branchCoverage: 1
+      silhouetteNoise: 0.05
+      normalOutwardBias: 0.95
+  lod:
+    lod0Quality: 1
+    lod1Quality: 0.6
+    lod2Quality: 0.36
+  budget:
+    maxSegments: 3400
+    maxNodes: 65000
+    maxMeshVertices: 600000

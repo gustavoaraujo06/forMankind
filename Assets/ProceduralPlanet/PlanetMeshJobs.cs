@@ -79,7 +79,7 @@ public struct PlanetColorJobSettings
     public float4 SnowColor;
 }
 
-[BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+[BurstCompile(FloatPrecision.Standard, FloatMode.Default, CompileSynchronously = true)]
 public struct GenerateTerrainVerticesJob : IJobParallelFor
 {
     public int Resolution;
@@ -120,7 +120,7 @@ public struct GenerateTerrainVerticesJob : IJobParallelFor
     }
 }
 
-[BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+[BurstCompile(FloatPrecision.Standard, FloatMode.Default, CompileSynchronously = true)]
 public struct GenerateTerrainIndicesJob : IJobParallelFor
 {
     public int Resolution;
@@ -149,7 +149,7 @@ public struct GenerateTerrainIndicesJob : IJobParallelFor
     }
 }
 
-[BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+[BurstCompile(FloatPrecision.Standard, FloatMode.Default, CompileSynchronously = true)]
 public struct RecalculateTerrainNormalsJob : IJob
 {
     [NativeDisableContainerSafetyRestriction]
@@ -201,7 +201,7 @@ public struct RecalculateTerrainNormalsJob : IJob
     }
 }
 
-[BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+[BurstCompile(FloatPrecision.Standard, FloatMode.Default, CompileSynchronously = true)]
 public struct GenerateWaterVerticesJob : IJobParallelFor
 {
     public int Resolution;
@@ -240,7 +240,7 @@ public struct GenerateWaterVerticesJob : IJobParallelFor
     }
 }
 
-[BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+[BurstCompile(FloatPrecision.Standard, FloatMode.Default, CompileSynchronously = true)]
 public struct GenerateWaterIndicesJob : IJobParallelFor
 {
     public int Resolution;
@@ -465,7 +465,7 @@ public static class TerrainJobEvaluator
         if (!sample.IsLand)
             return Lerp(settings.DeepOceanColor, settings.ShallowOceanColor, sample.Coast01);
 
-        float beachMask = 1f - Smooth01(0.005f, 0.055f, sample.LandHeight01);
+        float beachMask = 1f - Smooth01(0.003f, 0.028f, sample.LandHeight01);
         float warmDryMask = sample.Temperature01 * (1f - sample.Moisture01);
         float4 lowland = Lerp(settings.DryLowlandColor, settings.WetLowlandColor, sample.Moisture01);
         lowland = Lerp(lowland, settings.LowlandColor, sample.PlainMask * 0.62f);
@@ -488,7 +488,7 @@ public static class TerrainJobEvaluator
         if (!isLand)
             return OceanBiomeId;
 
-        if (landHeight01 < 0.12f)
+        if (landHeight01 < 0.05f)
             return BeachBiomeId;
 
         if (landHeight01 > 0.78f && temperature01 < 0.48f)

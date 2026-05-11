@@ -1,7 +1,18 @@
 {
   "permissions": {
     "allow": [
-      "Bash(where gh *)"
+      "Bash(where gh *)",
+      "Bash(uuidgen)",
+      "Bash(find *)",
+      "Bash(python *)",
+      "Bash(powershell *)",
+      "PowerShell([guid]::NewGuid\\(\\).ToString\\('N'\\); [guid]::NewGuid\\(\\).ToString\\('N'\\))",
+      "Bash([ -f \"$n.asset.meta\" ])",
+      "Bash(grep -E \"\\\\.\\(cs|asset\\)$\")",
+      "Bash(grep \"\\\\.cs$\")",
+      "Bash(git log *)",
+      "Bash(git ls-tree *)",
+      "Bash(xargs -I {} basename {})"
     ]
   }
 }

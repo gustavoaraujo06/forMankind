@@ -17,6 +17,7 @@ public class ProceduralPlanet : MonoBehaviour
     private const string WaterMaterialShaderName = "ForMankind/Procedural Planet Water";
 
     public PlanetSettings settings;
+    public bool autoGenerateOnStart = true;
 
     public event Action<ProceduralPlanet> Generated;
     public event Action<ProceduralPlanet> Cleared;
@@ -40,7 +41,7 @@ public class ProceduralPlanet : MonoBehaviour
 
     private void Start()
     {
-        if (settings != null && settings.generateOnStart)
+        if (settings != null && autoGenerateOnStart && settings.generateOnStart && settings.bodyKind == PlanetSettings.BodyKind.RockyPlanet)
             Generate();
     }
 
@@ -52,6 +53,12 @@ public class ProceduralPlanet : MonoBehaviour
         if (settings == null)
         {
             Debug.LogWarning("ProceduralPlanet cannot generate without PlanetSettings.", this);
+            return;
+        }
+
+        if (settings.bodyKind != PlanetSettings.BodyKind.RockyPlanet)
+        {
+            Debug.LogWarning("ProceduralPlanet can only generate RockyPlanet settings.", this);
             return;
         }
 

@@ -1,0 +1,174 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3183828485854057961
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8227047246971333351}
+  - component: {fileID: 4014716788098604583}
+  - component: {fileID: 5506153107331961260}
+  - component: {fileID: 561807765049986263}
+  - component: {fileID: 720318456996484979}
+  m_Layer: 0
+  m_Name: Planet
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8227047246971333351
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183828485854057961}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4014716788098604583
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183828485854057961}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82e917581347d844a968d582c6f9ca38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProceduralPlanet
+  settings: {fileID: 11400000, guid: b6aa5d412da3b6a438f743c1912c72c9, type: 2}
+  autoGenerateOnStart: 1
+  generatedRoot: {fileID: 0}
+--- !u!54 &5506153107331961260
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183828485854057961}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &561807765049986263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183828485854057961}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78e9de938c044c14b9d345062ce4bb33, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetGrassSystem
+  planet: {fileID: 4014716788098604583}
+  generateOnPlanetGenerated: 1
+  renderGrass: 1
+  grassMesh: {fileID: -6231667876910839792, guid: 031a3f39e456b8749bbf5907d533a44a, type: 3}
+  lowDetailGrassMesh: {fileID: -3851378382248928639, guid: 031a3f39e456b8749bbf5907d533a44a, type: 3}
+  grassMaterial: {fileID: 2100000, guid: d44da430a63b4d94d94f2f189ee9585d, type: 2}
+  densityPerSquareMeter: 640
+  patchResolution: 256
+  maxCandidatesPerPatch: 12288
+  maxSlope: 0.65
+  surfaceOffset: 0
+  worldScaleRange: {x: 0.8, y: 1.35}
+  minPatchCoverage: 0.01
+  greenDominanceThreshold: 0.02
+  greenDominanceBlend: 0.18
+  minGreenChannel: 0.16
+  slopeFadeBand: 0.18
+  lodDistances: {x: 60, y: 220, z: 300}
+  lodRatios: {x: 1, y: 0.25, z: 0.05}
+  highLodMeshRotationOffsetEuler: {x: 0, y: 0, z: 0}
+  lowLodMeshRotationOffsetEuler: {x: 0, y: 0, z: 0}
+  fadeBandMeters: 35
+  castShadows: 0
+  receiveShadows: 1
+  layer: 0
+  targetCamera: {fileID: 0}
+  cullingShader: {fileID: 7200000, guid: ea734879d0be3ca40b4a68ab1744c660, type: 3}
+  visiblePatchCapacity: 4096
+  highLodVisibleBladeCapacity: 350000
+  lowLodVisibleBladeCapacity: 700000
+  patchesPerChunkAxis: 8
+  maxSuppressionSpheres: 128
+  enableGrassDiagnostics: 0
+  diagnosticsReadbackIntervalFrames: 15
+--- !u!114 &720318456996484979
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3183828485854057961}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a15040579ff85e47968e05b7e3eb56c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetTreeSystem
+  planet: {fileID: 4014716788098604583}
+  generateOnPlanetGenerated: 1
+  renderTrees: 1
+  profiles:
+  - {fileID: 11400000, guid: 16c1a7b5be3048ce86e047a5961f5d11, type: 2}
+  - {fileID: 11400000, guid: 4bbd1f8bc0d14eec9d7dd0d54f0d42e1, type: 2}
+  - {fileID: 11400000, guid: 2ff3a8910a43dac4eb7e7172f6e14224, type: 2}
+  - {fileID: 11400000, guid: a1b2c3d4e5f60718293a4b5c6d7e8f05, type: 2}
+  - {fileID: 11400000, guid: a1b2c3d4e5f60718293a4b5c6d7e8f07, type: 2}
+  - {fileID: 11400000, guid: 514bb3841d3348c69bb83a336fb36dd8, type: 2}
+  patchResolution: 128
+  maxCandidatesPerPatch: 8
+  surfaceOffset: 0.03
+  chunkSizeMeters: 96
+  seedOffset: 7193
+  renderDistance: 1200
+  lod0Distance: 50
+  lod1Distance: 500
+  lod2Distance: 700
+  shadowDistance: 450
+  cullBackside: 1
+  castShadows: 1
+  receiveShadows: 1
+  layer: 0
+  targetCamera: {fileID: 0}
+  cullingShader: {fileID: 7200000, guid: 9c8d2f1b6e67430a9a91e6f4a2d83b57, type: 3}
+  shadowProxyMaterial: {fileID: 2100000, guid: 61e49133b75b412db180496562df961f, type: 2}
+  visibleInstancesPerBucketCapacity: 4096
+  maxRenderVariantsPerProfile: 3
+  collapseShadowBucketsPerProfile: 1
+  logDrawBucketDiagnostics: 1
+  useOpaqueMassFoliage: 1
+  opaqueMassFoliageStartLod: 2
+  opaqueMassFoliageMaterial: {fileID: 0}
+  interactiveActivationDistance: 65
+  interactiveDeactivateDistance: 85
+  maxActiveInteractiveTrees: 384

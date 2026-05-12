@@ -68,7 +68,11 @@ public class AtmosphereController : MonoBehaviour
         Vector3 sunColor;
         if (_sun != null)
         {
-            sunDir = -_sun.transform.forward;
+            if (_sun.type == LightType.Directional)
+                sunDir = -_sun.transform.forward;
+            else
+                sunDir = (_sun.transform.position - center).normalized;
+
             Color c = _sun.color.linear;
             sunColor = new Vector3(c.r, c.g, c.b) * (_sun.intensity * p.sunIntensity);
         }
@@ -120,10 +124,21 @@ public class AtmosphereController : MonoBehaviour
         if (_sun != null) return;
         _sun = RenderSettings.sun;
         if (_sun != null) return;
+
+        Light fallbackPoint = null;
         foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
         {
             if (l.type == LightType.Directional) { _sun = l; return; }
+
+            if (fallbackPoint == null && (l.type == LightType.Point || l.type == LightType.Spot))
+            {
+                if (l.name.Contains("Sun") || l.transform.parent != null && l.transform.parent.name.Contains("Sun"))
+                    fallbackPoint = l;
+            }
         }
+
+        if (fallbackPoint != null)
+            _sun = fallbackPoint;
     }
 
     void OnDestroy()

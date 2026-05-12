@@ -12,21 +12,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ced4946d13f9572499a4598e1db58099, type: 3}
   m_Name: Earth
   m_EditorClassIdentifier: Assembly-CSharp::PlanetSettings
+  bodyKind: 0
+  displayRadius: 2000
+  dayDurationSeconds: 120
+  axialTiltDegrees: 23.5
+  bodyMaterial: {fileID: 0}
+  bodyColor: {r: 1, g: 1, b: 1, a: 1}
+  emissiveColor: {r: 1, g: 0.95, b: 0.8, a: 1}
+  emissiveIntensity: 2
+  lightColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+  lightIntensity: 2
+  lightRange: 500000
+  childBodies: []
   radius: 2000
   terrainResolution: 256
   noise:
     seed: 1
-    continentScale: 0.8
+    continentScale: 0.4
     continentOctaves: 3
     continentPersistence: 0.34
     continentLacunarity: 1.75
     continentStrength: 1.18
-    warpScale: 1.35
+    warpScale: 0.675
     warpOctaves: 2
     warpPersistence: 0.32
     warpLacunarity: 1.75
     warpStrength: 0.18
-    detailScale: 3.6
+    detailScale: 1.8
     detailOctaves: 1
     detailPersistence: 0.22
     detailLacunarity: 1.55
@@ -35,7 +47,7 @@ MonoBehaviour:
     mountainStart: 0.42
     mountainBlend: 0.52
     mountainSharpness: 2.5
-    mountainChainScale: 1.65
+    mountainChainScale: 0.825
     mountainChainOctaves: 2
     mountainChainPersistence: 0.28
     mountainChainLacunarity: 1.55
@@ -45,9 +57,9 @@ MonoBehaviour:
     plateauSteps: 5
     cliffStrength: 0.08
     canyonStrength: 0.025
-    canyonScale: 2.8
-    moistureScale: 10
-    temperatureScale: 1.5
+    canyonScale: 1.4
+    moistureScale: 5
+    temperatureScale: 0.75
     seaLevel: 0.46
     coastBlend: 0.04
     elevationStrength: 900

@@ -19,6 +19,7 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -26,6 +27,11 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             CBUFFER_START(UnityPerMaterial)
                 half _Smoothness;
             CBUFFER_END
+
+            float4 _GeneratedSunPositionWS;
+            float4 _GeneratedSunColor;
+            float _GeneratedSunIntensity;
+            float _GeneratedSunEnabled;
 
             struct Attributes
             {
@@ -61,9 +67,32 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
+                half3 litColor = 0;
+
                 Light mainLight = GetMainLight();
-                half lightTerm = saturate(dot(normalWS, mainLight.direction)) * 0.75 + 0.25;
-                half3 color = input.color.rgb * mainLight.color * lightTerm;
+                half mainNdotL = saturate(dot(normalWS, mainLight.direction));
+                litColor += mainLight.color * mainNdotL;
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                uint additionalLightCount = GetAdditionalLightsCount();
+                for (uint i = 0u; i < additionalLightCount; i++)
+                {
+                    Light additionalLight = GetAdditionalLight(i, input.positionWS);
+                    half additionalNdotL = saturate(dot(normalWS, additionalLight.direction));
+                    litColor += additionalLight.color * (additionalNdotL * additionalLight.distanceAttenuation * additionalLight.shadowAttenuation);
+                }
+                #endif
+
+                if (_GeneratedSunEnabled > 0.5)
+                {
+                    half3 generatedSunDir = normalize(_GeneratedSunPositionWS.xyz - input.positionWS);
+                    half generatedSunNdotL = saturate(dot(normalWS, generatedSunDir));
+                    litColor += _GeneratedSunColor.rgb * (_GeneratedSunIntensity * generatedSunNdotL);
+                }
+
+                half3 ambient = SampleSH(normalWS);
+                half3 ambientReadable = max(ambient, half3(0.03h, 0.03h, 0.03h));
+                half3 color = input.color.rgb * (litColor + ambientReadable);
                 return half4(color, 1);
             }
             ENDHLSL

@@ -1,8 +1,94 @@
 using UnityEngine;
 
+[System.Serializable]
+public struct OrbitalElements
+{
+    [Min(0.001f)] public float semiMajorAxis;
+    [Range(0f, 0.99f)] public float eccentricity;
+    public float inclinationDegrees;
+    public float longitudeOfAscendingNodeDegrees;
+    public float argumentOfPeriapsisDegrees;
+    [Min(0.001f)] public float orbitalPeriodSeconds;
+    public float startMeanAnomalyDegrees;
+
+    public void Validate()
+    {
+        semiMajorAxis = Mathf.Max(0.001f, semiMajorAxis);
+        eccentricity = Mathf.Clamp(eccentricity, 0f, 0.99f);
+        orbitalPeriodSeconds = Mathf.Max(0.001f, orbitalPeriodSeconds);
+    }
+
+    public Vector3 EvaluatePosition(float simulationTime)
+    {
+        float meanMotion = (2f * Mathf.PI) / orbitalPeriodSeconds;
+        float meanAnomaly = Mathf.Deg2Rad * startMeanAnomalyDegrees + (simulationTime * meanMotion);
+        float eccentricAnomaly = SolveKepler(meanAnomaly, eccentricity);
+        float cosE = Mathf.Cos(eccentricAnomaly);
+        float sinE = Mathf.Sin(eccentricAnomaly);
+
+        float xOrbital = semiMajorAxis * (cosE - eccentricity);
+        float zOrbital = semiMajorAxis * Mathf.Sqrt(1f - eccentricity * eccentricity) * sinE;
+        Vector3 orbitalPlanePosition = new Vector3(xOrbital, 0f, zOrbital);
+
+        Quaternion orientation =
+            Quaternion.Euler(0f, longitudeOfAscendingNodeDegrees, 0f)
+            * Quaternion.Euler(inclinationDegrees, 0f, 0f)
+            * Quaternion.Euler(0f, argumentOfPeriapsisDegrees, 0f);
+
+        return orientation * orbitalPlanePosition;
+    }
+
+    private static float SolveKepler(float meanAnomaly, float eccentricity)
+    {
+        float normalizedMeanAnomaly = Mathf.Repeat(meanAnomaly + Mathf.PI, 2f * Mathf.PI) - Mathf.PI;
+        float eccentricAnomaly = eccentricity < 0.8f ? normalizedMeanAnomaly : Mathf.PI;
+
+        for (int i = 0; i < 6; i++)
+        {
+            float f = eccentricAnomaly - eccentricity * Mathf.Sin(eccentricAnomaly) - normalizedMeanAnomaly;
+            float fPrime = 1f - eccentricity * Mathf.Cos(eccentricAnomaly);
+            eccentricAnomaly -= f / fPrime;
+        }
+
+        return eccentricAnomaly;
+    }
+}
+
+[System.Serializable]
+public class ChildBodyDefinition
+{
+    public PlanetSettings body;
+    public OrbitalElements orbit;
+}
+
 [CreateAssetMenu(menuName = "ForMankind/Procedural Planet/Planet Settings")]
 public class PlanetSettings : ScriptableObject
 {
+    public enum BodyKind
+    {
+        RockyPlanet,
+        GasGiant,
+        Star
+    }
+
+    [Header("Celestial Body")]
+    public BodyKind bodyKind = BodyKind.RockyPlanet;
+    [Min(0.01f)] public float displayRadius = 2000f;
+    [Min(0f)] public float dayDurationSeconds = 120f;
+    public float axialTiltDegrees = 23.5f;
+    public Material bodyMaterial;
+    public Color bodyColor = Color.white;
+
+    [Header("Star")]
+    public Color emissiveColor = new Color(1f, 0.95f, 0.8f, 1f);
+    [Min(0f)] public float emissiveIntensity = 2f;
+    public Color lightColor = new Color(1f, 0.95f, 0.85f, 1f);
+    [Min(0f)] public float lightIntensity = 2f;
+    [Min(0f)] public float lightRange = 500000f;
+
+    [Header("Hierarchy")]
+    public ChildBodyDefinition[] childBodies;
+
     [Header("Shape")]
     [Min(1f)] public float radius = 2000f;
     [Range(1, 256)] public int terrainResolution = 128;
@@ -43,4 +129,24 @@ public class PlanetSettings : ScriptableObject
     [Header("Generation")]
     public bool generateOnStart = true;
     public bool autoRegenerateInEditor = false;
+
+    private void OnValidate()
+    {
+        displayRadius = Mathf.Max(0.01f, displayRadius);
+        dayDurationSeconds = Mathf.Max(0f, dayDurationSeconds);
+        emissiveIntensity = Mathf.Max(0f, emissiveIntensity);
+        lightIntensity = Mathf.Max(0f, lightIntensity);
+        lightRange = Mathf.Max(0f, lightRange);
+
+        if (childBodies == null)
+            return;
+
+        for (int i = 0; i < childBodies.Length; i++)
+        {
+            if (childBodies[i] == null)
+                continue;
+
+            childBodies[i].orbit.Validate();
+        }
+    }
 }

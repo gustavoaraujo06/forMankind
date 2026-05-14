@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 [System.Serializable]
@@ -38,6 +39,47 @@ public struct OrbitalElements
         return orientation * orbitalPlanePosition;
     }
 
+    public Vector3d EvaluatePositionD(double simulationTime)
+    {
+        Validate();
+
+        double meanMotion = (2d * Math.PI) / orbitalPeriodSeconds;
+        double meanAnomaly = Mathf.Deg2Rad * startMeanAnomalyDegrees + simulationTime * meanMotion;
+        double eccentricAnomaly = SolveKeplerD(meanAnomaly, eccentricity);
+        double cosE = Math.Cos(eccentricAnomaly);
+        double sinE = Math.Sin(eccentricAnomaly);
+        double axis = semiMajorAxis;
+        double eccentricityD = eccentricity;
+
+        Vector3d orbitalPlanePosition = new Vector3d(
+            axis * (cosE - eccentricityD),
+            0d,
+            axis * Math.Sqrt(1d - eccentricityD * eccentricityD) * sinE);
+
+        return Vector3d.Rotate(GetOrientation(), orbitalPlanePosition);
+    }
+
+    public Vector3d EvaluateVelocityD(double simulationTime)
+    {
+        Validate();
+
+        double meanMotion = (2d * Math.PI) / orbitalPeriodSeconds;
+        double meanAnomaly = Mathf.Deg2Rad * startMeanAnomalyDegrees + simulationTime * meanMotion;
+        double eccentricityD = eccentricity;
+        double eccentricAnomaly = SolveKeplerD(meanAnomaly, eccentricityD);
+        double cosE = Math.Cos(eccentricAnomaly);
+        double sinE = Math.Sin(eccentricAnomaly);
+        double dEdt = meanMotion / Math.Max(1e-9d, 1d - eccentricityD * cosE);
+        double axis = semiMajorAxis;
+
+        Vector3d orbitalPlaneVelocity = new Vector3d(
+            -axis * sinE * dEdt,
+            0d,
+            axis * Math.Sqrt(1d - eccentricityD * eccentricityD) * cosE * dEdt);
+
+        return Vector3d.Rotate(GetOrientation(), orbitalPlaneVelocity);
+    }
+
     private static float SolveKepler(float meanAnomaly, float eccentricity)
     {
         float normalizedMeanAnomaly = Mathf.Repeat(meanAnomaly + Mathf.PI, 2f * Mathf.PI) - Mathf.PI;
@@ -51,6 +93,33 @@ public struct OrbitalElements
         }
 
         return eccentricAnomaly;
+    }
+
+    private static double SolveKeplerD(double meanAnomaly, double eccentricity)
+    {
+        double normalizedMeanAnomaly = Repeat(meanAnomaly + Math.PI, 2d * Math.PI) - Math.PI;
+        double eccentricAnomaly = eccentricity < 0.8d ? normalizedMeanAnomaly : Math.PI;
+
+        for (int i = 0; i < 8; i++)
+        {
+            double f = eccentricAnomaly - eccentricity * Math.Sin(eccentricAnomaly) - normalizedMeanAnomaly;
+            double fPrime = 1d - eccentricity * Math.Cos(eccentricAnomaly);
+            eccentricAnomaly -= f / fPrime;
+        }
+
+        return eccentricAnomaly;
+    }
+
+    private static double Repeat(double value, double length)
+    {
+        return value - Math.Floor(value / length) * length;
+    }
+
+    private Quaternion GetOrientation()
+    {
+        return Quaternion.Euler(0f, longitudeOfAscendingNodeDegrees, 0f)
+            * Quaternion.Euler(inclinationDegrees, 0f, 0f)
+            * Quaternion.Euler(0f, argumentOfPeriapsisDegrees, 0f);
     }
 }
 
@@ -116,9 +185,16 @@ public class PlanetSettings : ScriptableObject
     [Min(0f)] public float waterLevelOffset = 0.25f;
     public Material waterMaterial;
 
+    [Header("Vegetation")]
+    public PlanetGrassProfile grassProfile;
+    public PlanetTreeProfile treeProfile;
+    public bool generateGrass = true;
+    public bool generateTrees = true;
+
     [Header("World Integration")]
     public bool configureCelestialBody = true;
     [Min(0.001f)] public float bodyMass = 1000000f;
+    [Min(0f)] public float soiRadius = 0f;
     public AtmosphereProfile atmosphereProfile;
     public bool addTerrainColliders = true;
     [Range(0, 31)] public int terrainLayer = 0;
@@ -137,6 +213,7 @@ public class PlanetSettings : ScriptableObject
         emissiveIntensity = Mathf.Max(0f, emissiveIntensity);
         lightIntensity = Mathf.Max(0f, lightIntensity);
         lightRange = Mathf.Max(0f, lightRange);
+        soiRadius = Mathf.Max(0f, soiRadius);
 
         if (childBodies == null)
             return;

@@ -1,0 +1,120 @@
+#pragma kernel CSMain
+
+#include "AtmosphereCommon.hlsl"
+#include "AtmosphereSampling.hlsl"
+
+RWTexture2D<float4> _Output;
+uint2 _OutputSize;
+float3 _AtmoCameraPositionWS;
+
+#define SV_STEP_COUNT 30u
+
+void SkyViewLUT_DirFromUV(float2 uv, float r, float3 up, out float3 viewDir)
+{
+    float Rp = _AtmoPlanetRadius;
+    float sinH = saturate(Rp / max(r, 1e-3));
+    float cosH = -sqrt(max(1.0 - sinH * sinH, 0.0));
+    float horizonAngle = acos(cosH);
+
+    float viewZenith;
+    if (uv.y < 0.5)
+    {
+        float c = 1.0 - 2.0 * uv.y;
+        c = c * c;
+        viewZenith = (1.0 - c) * horizonAngle;
+    }
+    else
+    {
+        float c = 2.0 * uv.y - 1.0;
+        c = c * c;
+        viewZenith = horizonAngle + c * (ATMO_PI - horizonAngle);
+    }
+
+    float cosZ = cos(viewZenith);
+    float sinZ = sin(viewZenith);
+    float az = (uv.x - 0.5) * 2.0 * ATMO_PI;
+    float cosA = cos(az), sinA = sin(az);
+
+    float3 sunTangent = _AtmoSunDirectionWS - up * dot(_AtmoSunDirectionWS, up);
+    float sunTangentLen = length(sunTangent);
+    float3 X = sunTangentLen > 1e-3 ? sunTangent / sunTangentLen : float3(1, 0, 0);
+    float3 Y = cross(up, X);
+
+    viewDir = normalize((X * cosA + Y * sinA) * sinZ + up * cosZ);
+}
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= _OutputSize)) return;
+    float2 uv = (float2(id.xy) + 0.5) / float2(_OutputSize);
+
+    float3 camPos = _AtmoCameraPositionWS - _AtmoPlanetCenter;
+    float r = length(camPos);
+
+    if (r < _AtmoPlanetRadius + 0.01)
+    {
+        camPos = normalize(camPos) * (_AtmoPlanetRadius + 0.01);
+        r = _AtmoPlanetRadius + 0.01;
+    }
+    if (r > _AtmoTopRadius)
+    {
+        // Move sample point to atmosphere top along the up direction so the
+        // sky-view samples represent in-atmosphere appearance.
+        camPos = normalize(camPos) * (_AtmoTopRadius - 0.01);
+        r = _AtmoTopRadius - 0.01;
+    }
+
+    float3 up = camPos / max(r, 1e-3);
+    float3 viewDir;
+    SkyViewLUT_DirFromUV(uv, r, up, viewDir);
+
+    float2 tAtm    = RaySphere(camPos, viewDir, float3(0, 0, 0), _AtmoTopRadius);
+    float2 tGround = RaySphere(camPos, viewDir, float3(0, 0, 0), _AtmoPlanetRadius);
+    if (tAtm.y < 0.0) { _Output[id.xy] = float4(0, 0, 0, 1); return; }
+
+    float tMax = tAtm.y;
+    bool hitGround = tGround.x > 0.0;
+    if (hitGround) tMax = tGround.x;
+
+    float seg = tMax / float(SV_STEP_COUNT);
+    float3 transmittance = 1;
+    float3 luminance = 0;
+
+    float cosTheta = dot(viewDir, _AtmoSunDirectionWS);
+    float phaseR = PhaseRayleigh(cosTheta);
+    float phaseM = PhaseMieCornetteShanks(cosTheta, _AtmoMieAnisotropy);
+
+    [loop]
+    for (uint i = 0u; i < SV_STEP_COUNT; i++)
+    {
+        float ti = (float(i) + 0.5) * seg;
+        float3 P = camPos + viewDir * ti;
+        float rl = length(P);
+        float h = max(rl - _AtmoPlanetRadius, 0.0);
+        MediumSample m = SampleMedium(h);
+
+        float3 stepExtinction = m.extinction * seg;
+        float3 stepT = exp(-stepExtinction);
+
+        float3 upP = P / max(rl, 1e-3);
+        float muSunP = dot(upP, _AtmoSunDirectionWS);
+        float3 sunT = SampleTransmittance(rl, muSunP);
+
+        float2 sunHit = RaySphere(P, _AtmoSunDirectionWS, float3(0, 0, 0), _AtmoPlanetRadius);
+        float sunVisible = (sunHit.x > 0.0) ? 0.0 : 1.0;
+
+        float3 ms = SampleMultiScatter(rl, muSunP);
+
+        float3 stepInScatter =
+            m.scatteringRayleigh * (phaseR * sunT * sunVisible + ms) +
+            m.scatteringMie      * (phaseM * sunT * sunVisible + ms);
+
+        float3 stepScatter = stepInScatter * (1.0 - stepT) / max(m.extinction, 1e-4);
+        luminance += transmittance * stepScatter;
+        transmittance *= stepT;
+    }
+
+    luminance *= _AtmoSunIlluminance;
+    _Output[id.xy] = float4(luminance, 1.0);
+}

@@ -1,0 +1,42 @@
+#pragma kernel CSMain
+
+#include "AtmosphereCommon.hlsl"
+#include "AtmosphereSampling.hlsl"
+
+RWTexture2D<float4> _Output;
+uint2 _OutputSize;
+
+#define STEP_COUNT 40u
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= _OutputSize)) return;
+
+    float2 uv = (float2(id.xy) + 0.5) / float2(_OutputSize);
+    float r, mu;
+    TransmittanceLUT_RMu(uv, r, mu);
+
+    float3 ro = float3(0, r, 0);
+    float3 rd = float3(sqrt(max(1.0 - mu * mu, 0.0)), mu, 0.0);
+
+    float disc = r * r * (mu * mu - 1.0) + _AtmoTopRadius * _AtmoTopRadius;
+    float tMax = -r * mu + sqrt(max(disc, 0.0));
+    tMax = max(tMax, 0.0);
+
+    float seg = tMax / float(STEP_COUNT);
+    float3 opticalDepth = 0.0;
+
+    [loop]
+    for (uint i = 0u; i < STEP_COUNT; i++)
+    {
+        float ti = (float(i) + 0.5) * seg;
+        float3 P = ro + rd * ti;
+        float h = max(length(P) - _AtmoPlanetRadius, 0.0);
+        MediumSample m = SampleMedium(h);
+        opticalDepth += m.extinction * seg;
+    }
+
+    float3 T = exp(-opticalDepth);
+    _Output[id.xy] = float4(T, 1.0);
+}

@@ -151,7 +151,6 @@ GameObject:
   - component: {fileID: 3039506036276649749}
   - component: {fileID: 1788260853799245640}
   - component: {fileID: 5004186427816155846}
-  - component: {fileID: 7133348301603008508}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -265,7 +264,7 @@ Rigidbody:
   serializedVersion: 5
   m_Mass: 1
   m_LinearDamping: 0
-  m_AngularDamping: 0.05
+  m_AngularDamping: 0
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
@@ -277,11 +276,11 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
+  m_UseGravity: 0
+  m_IsKinematic: 1
   m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
+  m_Constraints: 112
+  m_CollisionDetection: 3
 --- !u!114 &5004186427816155846
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -291,33 +290,25 @@ MonoBehaviour:
   m_GameObject: {fileID: 4217494389072462241}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ad27b5c401f320442aa13f4636b3e00d, type: 3}
+  m_Script: {fileID: 11500000, guid: d723511d24ab4c81ba466e8b61ca1010, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlanetWalker
-  planet: {fileID: 0}
-  alignSpeed: 30
-  moveSpeed: 45
-  acceleration: 45
-  airControlMultiplier: 0.3
-  jumpForce: 8
-  groundCheckDistance: 1.1
-  groundMask:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBody
+  owner: {fileID: 0}
+  autoTrackDominantBody: 1
+  walkSpeed: 12
+  airAcceleration: 5
+  jumpSpeed: 8
+  gravityScale: 1
+  groundProbeDistance: 0.35
+  slopeLimitDegrees: 65
+  skinWidth: 0.035
+  collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
   cameraTransform: {fileID: 5399053382943186396}
   mouseSensitivity: 0.15
   pitchMin: -80
   pitchMax: 80
---- !u!114 &7133348301603008508
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4217494389072462241}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2ade7cd1354576645b271131a4464e3f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Gravity
-  body: {fileID: 0}
+  alignSpeed: 30
+  pushStrength: 1
+  maxPushVelocityChange: 8

@@ -133,7 +133,6 @@ GameObject:
   - component: {fileID: 41122730}
   - component: {fileID: 41122729}
   - component: {fileID: 41122728}
-  - component: {fileID: 41122734}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -150,23 +149,28 @@ MonoBehaviour:
   m_GameObject: {fileID: 41122727}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ad27b5c401f320442aa13f4636b3e00d, type: 3}
+  m_Script: {fileID: 11500000, guid: d723511d24ab4c81ba466e8b61ca1010, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlanetWalker
-  planet: {fileID: 0}
-  alignSpeed: 30
-  moveSpeed: 45
-  acceleration: 45
-  airControlMultiplier: 0.3
-  jumpForce: 8
-  groundCheckDistance: 1.1
-  groundMask:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerKinematicMotor
+  gravityBody: {fileID: 0}
+  walkSpeed: 45
+  groundAcceleration: 45
+  airAcceleration: 12
+  jumpSpeed: 8
+  gravityScale: 1
+  groundProbeDistance: 0.35
+  slopeLimitDegrees: 65
+  skinWidth: 0.035
+  collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  pushStrength: 1
+  maxPushVelocityChange: 8
   cameraTransform: {fileID: 330585546}
   mouseSensitivity: 0.15
   pitchMin: -80
   pitchMax: 80
+  alignSpeed: 30
 --- !u!54 &41122729
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -189,11 +193,11 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 1
+  m_Constraints: 112
+  m_CollisionDetection: 3
 --- !u!136 &41122730
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -290,19 +294,6 @@ Transform:
   - {fileID: 330585546}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &41122734
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 41122727}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2ade7cd1354576645b271131a4464e3f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Gravity
-  body: {fileID: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0

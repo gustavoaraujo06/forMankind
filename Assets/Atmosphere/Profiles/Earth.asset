@@ -12,23 +12,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6d0342482afa1814dbf5e24de59bd06c, type: 3}
   m_Name: Earth
   m_EditorClassIdentifier: Assembly-CSharp::AtmosphereProfile
-  atmosphereHeight: 800
-  spaceColor: {r: 0, g: 0, b: 0, a: 1}
+  atmosphereHeight: 1000
+  densityFalloffScale: 65
+  raymarchStepCount: 32
+  spaceColor: {r: 0.0025, g: 0.0035, b: 0.007, a: 1}
   spaceSkybox: {fileID: 0}
-  atmosphereDensity: 0.22
-  exposure: 0.8
-  aerialPerspectiveStrength: 0.06
-  rayleighCoef: {x: 0.0012, y: 0.003, z: 0.008}
-  rayleighScaleHeight: 55
-  rayleighStrength: 0.45
-  mieCoef: 0.002
-  mieScaleHeight: 18
-  mieG: 0.76
-  mieAbsorption: 1.05
-  mieStrength: 0.04
-  sunGlareStrength: 0.35
-  sunIntensity: 3.5
-  primarySamplesPC: 16
-  lightSamplesPC: 8
-  primarySamplesMobile: 8
-  lightSamplesMobile: 4
+  rayleighScattering: {x: 0.0028, y: 0.0085, z: 0.03}
+  rayleighScaleHeight: 65
+  mieScatteringCoefficient: 0.0007
+  mieScaleHeight: 1
+  mieAnisotropy: 0.82
+  mieScattering: {x: 0.0007, y: 0.0007, z: 0.0007}
+  mieExtinction: {x: 0.0007, y: 0.0007, z: 0.0007}
+  ozoneAbsorption: {x: 0.00045, y: 0.0011, z: 0.00005}
+  ozoneCenterAltitude: 28
+  ozoneWidth: 18
+  groundAlbedo: 0.34
+  sunIlluminanceLux: 120000
+  sunIntensity: 6
+  sunAngularRadiusDeg: 3
+  sunWrap: 0.35
+  exposure: 3
+  nightLuminance: {r: 0.02, g: 0.025, b: 0.04, a: 1}
+  starfieldIntensity: 1
+  starfieldDensity: 1
+  starfieldTwinkleAmp: 0.4
+  milkyWayBoost: 1.8
+  galacticPoleWS: {x: 0.3651484, y: 0.91287094, z: 0.1825742}
+  nebulaIntensity: 1
+  _version: 4373

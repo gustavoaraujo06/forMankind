@@ -1,11 +1,15 @@
 using UnityEngine;
 
+[DefaultExecutionOrder(-200)]
 public class SolarSystem : MonoBehaviour
 {
-    private static readonly int GeneratedSunPositionId = Shader.PropertyToID("_GeneratedSunPositionWS");
-    private static readonly int GeneratedSunColorId = Shader.PropertyToID("_GeneratedSunColor");
-    private static readonly int GeneratedSunIntensityId = Shader.PropertyToID("_GeneratedSunIntensity");
-    private static readonly int GeneratedSunEnabledId = Shader.PropertyToID("_GeneratedSunEnabled");
+    private static readonly int PlanetSunDirectionId = Shader.PropertyToID("_PlanetSunDirectionWS");
+    private static readonly int PlanetSunColorId = Shader.PropertyToID("_PlanetSunColor");
+    private static readonly int PlanetSunEnabledId = Shader.PropertyToID("_PlanetSunEnabled");
+    private static readonly int PlanetSunWrapId = Shader.PropertyToID("_PlanetSunWrap");
+
+    private const float DefaultExposure = 1f;
+    private const float DefaultSunWrap = 0.35f;
 
     public PlanetSettings rootBody;
     public GameObject playerPrefab;
@@ -17,6 +21,8 @@ public class SolarSystem : MonoBehaviour
     [Min(0f)] public float timeScale = 1f;
     public bool paused;
 
+    public bool startPlayerInOrbit = false;
+
     [SerializeField, HideInInspector]
     private float simulationTime;
 
@@ -27,14 +33,13 @@ public class SolarSystem : MonoBehaviour
     private GameObject spawnedPlayer;
 
     private SolarSystemBodyInstance rootInstance;
-    private SolarSystemBodyInstance trackedSpawnBody;
-    private Rigidbody spawnedPlayerRigidbody;
     private bool pendingPlayerSpawn;
-    private Vector3 lastTrackedBodyPosition;
-    private bool skipTrackedBodyDeltaThisTick;
 
     private void Start()
     {
+        Universe.EnsureExists();
+        UniversePresenter.EnsureExists();
+
         if (generateOnStart)
             Regenerate();
     }
@@ -44,8 +49,8 @@ public class SolarSystem : MonoBehaviour
         if (Application.isPlaying || rootInstance == null)
             return;
 
-        rootInstance.Update(simulationTime);
-        UpdateGeneratedSunShaderGlobals();
+        rootInstance.Update(simulationTime, 0f);
+        UpdateSunGlobals();
     }
 
     private void FixedUpdate()
@@ -56,8 +61,8 @@ public class SolarSystem : MonoBehaviour
         if (!paused)
             simulationTime += Time.fixedDeltaTime * timeScale;
 
-        rootInstance.Update(simulationTime);
-        UpdateGeneratedSunShaderGlobals();
+        rootInstance.Update(simulationTime, paused ? 0f : timeScale);
+        UpdateSunGlobals();
 
         Physics.SyncTransforms();
 
@@ -65,30 +70,7 @@ public class SolarSystem : MonoBehaviour
         {
             pendingPlayerSpawn = false;
             SpawnPlayerAtSelectedBody();
-            return;
         }
-
-        if (trackedSpawnBody == null)
-            return;
-
-        if (skipTrackedBodyDeltaThisTick)
-        {
-            skipTrackedBodyDeltaThisTick = false;
-            return;
-        }
-
-        Vector3 currentBodyPosition = trackedSpawnBody.CenterTransform.position;
-        Vector3 orbitalTranslationDelta = currentBodyPosition - lastTrackedBodyPosition;
-        lastTrackedBodyPosition = currentBodyPosition;
-
-        if (orbitalTranslationDelta.sqrMagnitude <= 0f)
-            return;
-
-        if (spawnedPlayerRigidbody != null)
-            spawnedPlayerRigidbody.MovePosition(spawnedPlayerRigidbody.position + orbitalTranslationDelta);
-        else if (spawnedPlayer != null)
-            spawnedPlayer.transform.position += orbitalTranslationDelta;
-
     }
 
     [ContextMenu("Generate Solar System")]
@@ -107,9 +89,12 @@ public class SolarSystem : MonoBehaviour
             generatedRoot.SetParent(transform, false);
         }
 
-        rootInstance = new SolarSystemBodyInstance(this, rootBody, null, generatedRoot);
-        rootInstance.Update(simulationTime);
-        UpdateGeneratedSunShaderGlobals();
+        Universe.EnsureExists();
+        UniversePresenter.EnsureExists();
+
+        rootInstance = new SolarSystemBodyInstance(this, rootBody, null, null, generatedRoot);
+        rootInstance.Update(simulationTime, Application.isPlaying && !paused ? timeScale : 0f);
+        UpdateSunGlobals();
 
         if (Application.isPlaying)
         {
@@ -126,11 +111,9 @@ public class SolarSystem : MonoBehaviour
     public void Clear()
     {
         rootInstance = null;
-        trackedSpawnBody = null;
         pendingPlayerSpawn = false;
-        skipTrackedBodyDeltaThisTick = false;
-        spawnedPlayerRigidbody = null;
-        Shader.SetGlobalFloat(GeneratedSunEnabledId, 0f);
+        Shader.SetGlobalFloat(PlanetSunEnabledId, 0f);
+        RenderSettings.sun = null;
 
         if (spawnedPlayer != null)
         {
@@ -238,30 +221,41 @@ public class SolarSystem : MonoBehaviour
 
         spawnedPlayer = Instantiate(playerPrefab);
         spawnedPlayer.name = playerPrefab.name;
-        spawnedPlayer.transform.position = spawnPosition;
-        spawnedPlayer.transform.localRotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
 
-        PlanetWalker walker = spawnedPlayer.GetComponent<PlanetWalker>();
-        if (walker != null)
-            walker.planet = spawnBody.CenterTransform;
+        PlayerBody motor = spawnedPlayer.GetComponent<PlayerBody>();
+        if (motor == null)
+            motor = spawnedPlayer.AddComponent<PlayerBody>();
 
-        Gravity gravity = spawnedPlayer.GetComponent<Gravity>();
-        if (gravity != null && spawnBody.RockyBodyRigidbody != null)
-            gravity.SetBody(spawnBody.RockyBodyRigidbody);
+        // Build the spawn pose directly in the owner's rotating frame so the player co-rotates
+        // with the planet for free. R_O bakes axial tilt, so the spin axis in the local frame
+        // is Vector3.up — "east" is spinAxis × localUp.
+        GravityBody owner = spawnBody.GravityBody;
+        Universe universe = Universe.EnsureExists();
+        Vector3d spawnUniversePosition = universe.UnprojectFromUnity(spawnPosition);
+        Vector3d offsetWorld = spawnUniversePosition - owner.UniversePosition;
+        Quaternion R_O = owner.SurfaceRotation;
+        Vector3d localSpawnPos = Vector3d.RotateInverse(R_O, offsetWorld);
 
-        spawnedPlayerRigidbody = spawnedPlayer.GetComponent<Rigidbody>();
-        if (spawnedPlayerRigidbody != null)
+        Vector3 localUp = localSpawnPos.ToVector3().normalized;
+        if (localUp.sqrMagnitude < 0.001f)
+            localUp = Vector3.up;
+
+        Vector3 localEast = Vector3.Cross(Vector3.up, localUp);
+        if (localEast.sqrMagnitude < 1e-4f)
+            localEast = Vector3.Cross(Vector3.right, localUp);
+        localEast.Normalize();
+
+        Quaternion localSpawnRot = Quaternion.LookRotation(localEast, localUp);
+
+        motor.Initialize(owner, localSpawnPos, localSpawnRot);
+
+        if (startPlayerInOrbit)
         {
-            spawnedPlayerRigidbody.useGravity = false;
-            spawnedPlayerRigidbody.linearVelocity = Vector3.zero;
-            spawnedPlayerRigidbody.angularVelocity = Vector3.zero;
-            spawnedPlayerRigidbody.freezeRotation = true;
-            spawnedPlayerRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+            Vector3 orbitAxis = owner.SurfaceRotation * Vector3.up;
+            motor.StartCircularOrbit(orbitAxis);
         }
 
-        trackedSpawnBody = spawnBody;
-        lastTrackedBodyPosition = spawnBody.CenterTransform.position;
-        skipTrackedBodyDeltaThisTick = true;
+        WirePlayerAtmosphereController(spawnedPlayer, spawnBody);
 
         float expectedMaxDistance = spawnBody.SurfaceRadius + playerSpawnOffset + playerSpawnProbeHeight + 10f;
         float spawnDistanceFromCenter = Vector3.Distance(spawnPosition, spawnBody.CenterTransform.position);
@@ -269,6 +263,25 @@ public class SolarSystem : MonoBehaviour
         {
             Debug.LogWarning($"SolarSystem spawn distance looks unexpected for '{spawnBody.Settings.name}'. Center={spawnBody.CenterTransform.position}, Spawn={spawnPosition}, Distance={spawnDistanceFromCenter:F2}.", this);
         }
+    }
+
+    private static void WirePlayerAtmosphereController(GameObject player, SolarSystemBodyInstance spawnBody)
+    {
+        if (player == null || spawnBody == null) return;
+
+        CelestialBody body = spawnBody.SurfaceTransform != null
+            ? spawnBody.SurfaceTransform.GetComponent<CelestialBody>()
+            : null;
+        if (body == null || body.atmosphere == null) return;
+
+        Camera playerCamera = player.GetComponentInChildren<Camera>(true);
+        if (playerCamera == null) return;
+
+        AtmosphereController controller = playerCamera.GetComponent<AtmosphereController>();
+        if (controller == null)
+            controller = playerCamera.gameObject.AddComponent<AtmosphereController>();
+
+        controller.SetCurrentBody(body);
     }
 
     private Vector3 CalculateSpawnPosition(SolarSystemBodyInstance spawnBody)
@@ -312,21 +325,48 @@ public class SolarSystem : MonoBehaviour
         return bodyCenter + localUp * (fallbackRadius + playerSpawnOffset);
     }
 
-    private void UpdateGeneratedSunShaderGlobals()
+    private void UpdateSunGlobals()
     {
         if (rootInstance == null || !rootInstance.TryFindFirstStar(out SolarSystemBodyInstance star) || star.StarLight == null)
         {
-            Shader.SetGlobalFloat(GeneratedSunEnabledId, 0f);
+            Shader.SetGlobalFloat(PlanetSunEnabledId, 0f);
+            RenderSettings.sun = null;
             return;
         }
 
         Light sunLight = star.StarLight;
         Vector3 sunPosition = star.CenterTransform.position;
-        Color sunColor = sunLight.color.linear;
+        Vector3 targetPosition = GetSunAimTarget(star);
+        Vector3 sunToTarget = targetPosition - sunPosition;
+        if (sunToTarget.sqrMagnitude < 1e-6f)
+            sunToTarget = Vector3.down;
+        sunToTarget.Normalize();
 
-        Shader.SetGlobalVector(GeneratedSunPositionId, new Vector4(sunPosition.x, sunPosition.y, sunPosition.z, 1f));
-        Shader.SetGlobalVector(GeneratedSunColorId, new Vector4(sunColor.r, sunColor.g, sunColor.b, 1f));
-        Shader.SetGlobalFloat(GeneratedSunIntensityId, Mathf.Max(0f, sunLight.intensity));
-        Shader.SetGlobalFloat(GeneratedSunEnabledId, sunLight.enabled ? 1f : 0f);
+        // Light shines along transform.forward; URP returns Light.direction = -forward (toward the sun).
+        sunLight.transform.rotation = Quaternion.LookRotation(sunToTarget, Vector3.up);
+        Vector3 sunDirection = -sunToTarget;
+
+        RenderSettings.sun = sunLight;
+
+        // Base render-space color: linear chromaticity × Light.intensity (artist-tuned).
+        // AtmosphereController overrides this with a lux-driven value for bodies with atmosphere.
+        Color linearColor = sunLight.color.linear;
+        float multiplier = Mathf.Max(0f, sunLight.intensity) * DefaultExposure;
+        Vector3 sunColor = new Vector3(linearColor.r, linearColor.g, linearColor.b) * multiplier;
+
+        Shader.SetGlobalVector(PlanetSunDirectionId, new Vector4(sunDirection.x, sunDirection.y, sunDirection.z, 0f));
+        Shader.SetGlobalVector(PlanetSunColorId, new Vector4(sunColor.x, sunColor.y, sunColor.z, 1f));
+        Shader.SetGlobalFloat(PlanetSunEnabledId, sunLight.enabled ? 1f : 0f);
+        Shader.SetGlobalFloat(PlanetSunWrapId, DefaultSunWrap);
+    }
+
+    private Vector3 GetSunAimTarget(SolarSystemBodyInstance star)
+    {
+        // Aim the directional light at the player's home body so its terminator lands correctly.
+        // For a directional light, parallel rays make this approximation exact across the whole body.
+        if (playerSpawnBody != null && rootInstance.TryFindInstance(playerSpawnBody, out SolarSystemBodyInstance spawnInstance) && spawnInstance != star)
+            return spawnInstance.CenterTransform.position;
+
+        return star.CenterTransform.position + Vector3.down;
     }
 }

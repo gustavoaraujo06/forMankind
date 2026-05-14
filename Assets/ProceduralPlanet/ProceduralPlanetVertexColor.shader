@@ -23,15 +23,11 @@ Shader "ForMankind/Procedural Planet Vertex Color"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Assets/ProceduralPlanet/Shaders/PlanetSunLighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half _Smoothness;
             CBUFFER_END
-
-            float4 _GeneratedSunPositionWS;
-            float4 _GeneratedSunColor;
-            float _GeneratedSunIntensity;
-            float _GeneratedSunEnabled;
 
             struct Attributes
             {
@@ -67,11 +63,7 @@ Shader "ForMankind/Procedural Planet Vertex Color"
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                half3 litColor = 0;
-
-                Light mainLight = GetMainLight();
-                half mainNdotL = saturate(dot(normalWS, mainLight.direction));
-                litColor += mainLight.color * mainNdotL;
+                half3 litColor = ComputePlanetDirectLight(normalWS);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint additionalLightCount = GetAdditionalLightsCount();
@@ -83,16 +75,8 @@ Shader "ForMankind/Procedural Planet Vertex Color"
                 }
                 #endif
 
-                if (_GeneratedSunEnabled > 0.5)
-                {
-                    half3 generatedSunDir = normalize(_GeneratedSunPositionWS.xyz - input.positionWS);
-                    half generatedSunNdotL = saturate(dot(normalWS, generatedSunDir));
-                    litColor += _GeneratedSunColor.rgb * (_GeneratedSunIntensity * generatedSunNdotL);
-                }
-
-                half3 ambient = SampleSH(normalWS);
-                half3 ambientReadable = max(ambient, half3(0.03h, 0.03h, 0.03h));
-                half3 color = input.color.rgb * (litColor + ambientReadable);
+                half3 ambient = ComputePlanetAmbient(normalWS);
+                half3 color = input.color.rgb * (litColor + ambient);
                 return half4(color, 1);
             }
             ENDHLSL

@@ -12,7 +12,11 @@
       "Bash(grep \"\\\\.cs$\")",
       "Bash(git log *)",
       "Bash(git ls-tree *)",
-      "Bash(xargs -I {} basename {})"
+      "Bash(xargs -I {} basename {})",
+      "Bash(grep -E \"\\\\.cs$\")",
+      "Bash(xargs grep *)",
+      "WebSearch",
+      "WebFetch(domain:store.steampowered.com)"
     ]
   }
 }

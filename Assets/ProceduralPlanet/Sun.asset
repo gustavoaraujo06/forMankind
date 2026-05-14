@@ -31,7 +31,7 @@ MonoBehaviour:
       inclinationDegrees: 0
       longitudeOfAscendingNodeDegrees: 0
       argumentOfPeriapsisDegrees: 102.9372
-      orbitalPeriodSeconds: 180
+      orbitalPeriodSeconds: 438000
       startMeanAnomalyDegrees: 0
   radius: 6000
   terrainResolution: 128
@@ -89,8 +89,13 @@ MonoBehaviour:
   waterResolution: 128
   waterLevelOffset: 0.25
   waterMaterial: {fileID: 0}
+  grassProfile: {fileID: 0}
+  treeProfile: {fileID: 0}
+  generateGrass: 1
+  generateTrees: 1
   configureCelestialBody: 0
   bodyMass: 1000000
+  soiRadius: 0
   atmosphereProfile: {fileID: 0}
   addTerrainColliders: 0
   terrainLayer: 0

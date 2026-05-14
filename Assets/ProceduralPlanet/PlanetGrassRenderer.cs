@@ -22,6 +22,7 @@ public sealed class PlanetGrassRenderer : IDisposable
     private const string DispatchArgsProperty = "_DispatchArgs";
     private const string SuppressionSpheresProperty = "_SuppressionSpheres";
     private const string GrassMeshToBladeLocalProperty = "_GrassMeshToBladeLocal";
+    private const string GrassPlanetCenterProperty = "_GrassPlanetCenter";
     private const int PatchCullThreadGroupSize = 64;
     private const int BladeThreadGroupSize = 64;
     private const int CounterCount = 8;
@@ -41,7 +42,22 @@ public sealed class PlanetGrassRenderer : IDisposable
         "_WindStrength",
         "_WindSpeed",
         "_WindScale",
-        "_WindBendExponent"
+        "_WindBendExponent",
+        "_GrassRadialNormalBlend",
+        "_GrassWrap",
+        "_GrassTransmissionColor",
+        "_GrassTransmissionPower",
+        "_GrassTransmissionDistortion",
+        "_GrassAmbientSky",
+        "_GrassAmbientGround",
+        "_GrassAmbientStrength",
+        "_GrassSHWeight",
+        "_GrassRootTint",
+        "_GrassTipColor",
+        "_GrassRootBlendPow",
+        "_GrassVariationDarkTint",
+        "_GrassVariationBrightTint",
+        "_GrassMacroVariation"
     };
 
     private readonly Plane[] frustumPlanes = new Plane[6];
@@ -413,7 +429,10 @@ public sealed class PlanetGrassRenderer : IDisposable
                         PositionCoverage01 = new Vector4(s01.Position.x, s01.Position.y, s01.Position.z, s01.Coverage),
                         PositionCoverage11 = new Vector4(s11.Position.x, s11.Position.y, s11.Position.z, s11.Coverage),
                         CenterRadius = new Vector4(center.x, center.y, center.z, radius),
-                        TerrainColor = CoverageWeightedColor(s00, s10, s01, s11),
+                        Color00 = ToColorVector(s00.Color),
+                        Color10 = ToColorVector(s10.Color),
+                        Color01 = ToColorVector(s01.Color),
+                        Color11 = ToColorVector(s11.Color),
                         Seed = CreatePatchSeed(planetSettings.noise != null ? planetSettings.noise.seed : 0, faceIndex, x, y),
                         CandidateCount = (uint)candidateCount,
                         AverageCoverage = maxCoverage,
@@ -752,10 +771,13 @@ public sealed class PlanetGrassRenderer : IDisposable
         Matrix4x4 highLodMeshToBladeLocal = Matrix4x4.Rotate(Quaternion.Euler(config.highLodMeshRotationOffsetEuler));
         Matrix4x4 lowLodMeshToBladeLocal = Matrix4x4.Rotate(Quaternion.Euler(config.lowLodMeshRotationOffsetEuler));
 
+        Vector4 planetCenterVec = new Vector4(planetWorldCenter.x, planetWorldCenter.y, planetWorldCenter.z, 1f);
+
         propertyBlock.Clear();
         propertyBlock.SetBuffer(VisibleGrassBladesProperty, visibleBladeHighBuffer);
         propertyBlock.SetMatrix("_PlanetLocalToWorld", localToWorld);
         propertyBlock.SetMatrix(GrassMeshToBladeLocalProperty, highLodMeshToBladeLocal);
+        propertyBlock.SetVector(GrassPlanetCenterProperty, planetCenterVec);
         Graphics.DrawMeshInstancedIndirect(grassMesh, 0, grassMaterial, drawBounds, argsHighBuffer, 0, propertyBlock,
             config.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off, config.receiveShadows, config.layer, camera);
 
@@ -763,6 +785,7 @@ public sealed class PlanetGrassRenderer : IDisposable
         propertyBlock.SetBuffer(VisibleGrassBladesProperty, visibleBladeLowBuffer);
         propertyBlock.SetMatrix("_PlanetLocalToWorld", localToWorld);
         propertyBlock.SetMatrix(GrassMeshToBladeLocalProperty, lowLodMeshToBladeLocal);
+        propertyBlock.SetVector(GrassPlanetCenterProperty, planetCenterVec);
         Graphics.DrawMeshInstancedIndirect(lowDetailGrassMesh, 0, grassMaterial, drawBounds, argsLowBuffer, 0, propertyBlock,
             config.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off, config.receiveShadows, config.layer, camera);
 
@@ -918,27 +941,32 @@ public sealed class PlanetGrassRenderer : IDisposable
         if (!source.HasProperty(propertyName) || !target.HasProperty(propertyName))
             return;
 
-        if (propertyName.EndsWith("Map", StringComparison.Ordinal) || propertyName.EndsWith("Tex", StringComparison.Ordinal))
-        {
-            target.SetTexture(propertyName, source.GetTexture(propertyName));
-            target.SetTextureScale(propertyName, source.GetTextureScale(propertyName));
-            target.SetTextureOffset(propertyName, source.GetTextureOffset(propertyName));
+        int targetIndex = target.shader.FindPropertyIndex(propertyName);
+        if (targetIndex < 0)
             return;
-        }
 
-        if (propertyName.EndsWith("Color", StringComparison.Ordinal) || propertyName == "_Color")
+        ShaderPropertyType type = target.shader.GetPropertyType(targetIndex);
+        switch (type)
         {
-            target.SetColor(propertyName, source.GetColor(propertyName));
-            return;
+            case ShaderPropertyType.Texture:
+                target.SetTexture(propertyName, source.GetTexture(propertyName));
+                target.SetTextureScale(propertyName, source.GetTextureScale(propertyName));
+                target.SetTextureOffset(propertyName, source.GetTextureOffset(propertyName));
+                break;
+            case ShaderPropertyType.Color:
+                target.SetColor(propertyName, source.GetColor(propertyName));
+                break;
+            case ShaderPropertyType.Vector:
+                target.SetVector(propertyName, source.GetVector(propertyName));
+                break;
+            case ShaderPropertyType.Float:
+            case ShaderPropertyType.Range:
+#if UNITY_2021_1_OR_NEWER
+            case ShaderPropertyType.Int:
+#endif
+                target.SetFloat(propertyName, source.GetFloat(propertyName));
+                break;
         }
-
-        if (propertyName == "_WindDirection")
-        {
-            target.SetVector(propertyName, source.GetVector(propertyName));
-            return;
-        }
-
-        target.SetFloat(propertyName, source.GetFloat(propertyName));
     }
 
     private static Vector3 Bilerp(Vector3 p00, Vector3 p10, Vector3 p01, Vector3 p11, float tx, float ty)
@@ -951,12 +979,8 @@ public sealed class PlanetGrassRenderer : IDisposable
         return Color.Lerp(Color.Lerp(c00, c10, tx), Color.Lerp(c01, c11, tx), ty);
     }
 
-    private static Vector4 CoverageWeightedColor(SurfaceSample s00, SurfaceSample s10, SurfaceSample s01, SurfaceSample s11)
+    private static Vector4 ToColorVector(Color color)
     {
-        float weightSum = s00.Coverage + s10.Coverage + s01.Coverage + s11.Coverage;
-        Color color = weightSum > 0.0001f
-            ? (s00.Color * s00.Coverage + s10.Color * s10.Coverage + s01.Color * s01.Coverage + s11.Color * s11.Coverage) / weightSum
-            : (s00.Color + s10.Color + s01.Color + s11.Color) * 0.25f;
         return new Vector4(color.r, color.g, color.b, color.a);
     }
 
@@ -1042,7 +1066,10 @@ public sealed class PlanetGrassRenderer : IDisposable
         public Vector4 PositionCoverage01;
         public Vector4 PositionCoverage11;
         public Vector4 CenterRadius;
-        public Vector4 TerrainColor;
+        public Vector4 Color00;
+        public Vector4 Color10;
+        public Vector4 Color01;
+        public Vector4 Color11;
         public uint Seed;
         public uint CandidateCount;
         public float AverageCoverage;

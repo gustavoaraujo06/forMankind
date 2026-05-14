@@ -123,6 +123,52 @@ public class PlanetGrassSystem : MonoBehaviour
         GenerateGrass();
     }
 
+    public void ApplyProfile(PlanetGrassProfile profile)
+    {
+        if (profile == null)
+            return;
+
+        generateOnPlanetGenerated = profile.generateOnPlanetGenerated;
+        renderGrass = profile.renderGrass;
+
+        grassMesh = profile.grassMesh;
+        lowDetailGrassMesh = profile.lowDetailGrassMesh;
+        grassMaterial = profile.grassMaterial;
+        if (profile.cullingShader != null)
+            cullingShader = profile.cullingShader;
+
+        densityPerSquareMeter = profile.densityPerSquareMeter;
+        patchResolution = profile.patchResolution;
+        maxCandidatesPerPatch = profile.maxCandidatesPerPatch;
+        maxSlope = profile.maxSlope;
+        surfaceOffset = profile.surfaceOffset;
+        worldScaleRange = profile.worldScaleRange;
+
+        minPatchCoverage = profile.minPatchCoverage;
+        greenDominanceThreshold = profile.greenDominanceThreshold;
+        greenDominanceBlend = profile.greenDominanceBlend;
+        minGreenChannel = profile.minGreenChannel;
+        slopeFadeBand = profile.slopeFadeBand;
+
+        lodDistances = profile.lodDistances;
+        lodRatios = profile.lodRatios;
+        highLodMeshRotationOffsetEuler = profile.highLodMeshRotationOffsetEuler;
+        lowLodMeshRotationOffsetEuler = profile.lowLodMeshRotationOffsetEuler;
+        fadeBandMeters = profile.fadeBandMeters;
+        castShadows = profile.castShadows;
+        receiveShadows = profile.receiveShadows;
+        layer = profile.layer;
+
+        visiblePatchCapacity = profile.visiblePatchCapacity;
+        highLodVisibleBladeCapacity = profile.highLodVisibleBladeCapacity;
+        lowLodVisibleBladeCapacity = profile.lowLodVisibleBladeCapacity;
+        patchesPerChunkAxis = profile.patchesPerChunkAxis;
+        maxSuppressionSpheres = profile.maxSuppressionSpheres;
+
+        enableGrassDiagnostics = profile.enableGrassDiagnostics;
+        diagnosticsReadbackIntervalFrames = profile.diagnosticsReadbackIntervalFrames;
+    }
+
     public void AddGrassSuppressionSphere(Vector3 worldCenter, float radiusMeters)
     {
         grassRenderer.AddSuppressionSphere(worldCenter, radiusMeters);

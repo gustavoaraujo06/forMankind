@@ -17,7 +17,7 @@ Shader "ForMankind/Procedural Planet Water"
             Name "ForwardWater"
             Tags { "LightMode" = "UniversalForward" }
             Blend SrcAlpha OneMinusSrcAlpha
-            ZWrite Off
+            ZWrite On
             Cull Back
 
             HLSLPROGRAM
@@ -26,6 +26,7 @@ Shader "ForMankind/Procedural Planet Water"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Assets/ProceduralPlanet/Shaders/PlanetSunLighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -64,13 +65,52 @@ Shader "ForMankind/Procedural Planet Water"
             {
                 half3 normalWS = normalize(input.normalWS);
                 half3 viewDirWS = normalize(input.viewDirWS);
-                Light mainLight = GetMainLight();
 
                 half fresnel = pow(1 - saturate(dot(normalWS, viewDirWS)), _FresnelPower);
-                half lightTerm = saturate(dot(normalWS, mainLight.direction)) * 0.55 + 0.45;
+                half3 directLight = ComputePlanetDirectLight(normalWS);
                 half4 color = lerp(_BaseColor, _FresnelColor, fresnel);
-                color.rgb *= lightTerm;
+                color.rgb *= directLight;
+                color.rgb += (half3)_AtmoNightLuminance.rgb;
                 return color;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+
+            ZWrite On
+            ColorMask 0
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+            };
+
+            Varyings DepthVert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                return output;
+            }
+
+            half4 DepthFrag(Varyings input) : SV_Target
+            {
+                return 0;
             }
             ENDHLSL
         }

@@ -125,6 +125,51 @@ public class PlanetTreeSystem : MonoBehaviour
         treeRenderer.ClearRuntime();
     }
 
+    public void ApplyProfile(PlanetTreeProfile profile)
+    {
+        if (profile == null)
+            return;
+
+        generateOnPlanetGenerated = profile.generateOnPlanetGenerated;
+        renderTrees = profile.renderTrees;
+
+        profiles = profile.profiles ?? Array.Empty<FractalTreeProfile>();
+
+        patchResolution = profile.patchResolution;
+        maxCandidatesPerPatch = profile.maxCandidatesPerPatch;
+        surfaceOffset = profile.surfaceOffset;
+        chunkSizeMeters = profile.chunkSizeMeters;
+        seedOffset = profile.seedOffset;
+
+        renderDistance = profile.renderDistance;
+        lod0Distance = profile.lod0Distance;
+        lod1Distance = profile.lod1Distance;
+        lod2Distance = profile.lod2Distance;
+        shadowDistance = profile.shadowDistance;
+        cullBackside = profile.cullBackside;
+        castShadows = profile.castShadows;
+        receiveShadows = profile.receiveShadows;
+        layer = profile.layer;
+        if (profile.cullingShader != null)
+            cullingShader = profile.cullingShader;
+        if (profile.shadowProxyMaterial != null)
+            shadowProxyMaterial = profile.shadowProxyMaterial;
+
+        visibleInstancesPerBucketCapacity = profile.visibleInstancesPerBucketCapacity;
+        maxRenderVariantsPerProfile = profile.maxRenderVariantsPerProfile;
+        collapseShadowBucketsPerProfile = profile.collapseShadowBucketsPerProfile;
+        logDrawBucketDiagnostics = profile.logDrawBucketDiagnostics;
+
+        useOpaqueMassFoliage = profile.useOpaqueMassFoliage;
+        opaqueMassFoliageStartLod = profile.opaqueMassFoliageStartLod;
+        if (profile.opaqueMassFoliageMaterial != null)
+            opaqueMassFoliageMaterial = profile.opaqueMassFoliageMaterial;
+
+        interactiveActivationDistance = profile.interactiveActivationDistance;
+        interactiveDeactivateDistance = profile.interactiveDeactivateDistance;
+        maxActiveInteractiveTrees = profile.maxActiveInteractiveTrees;
+    }
+
     public void RefreshTrees()
     {
         GenerateTrees();

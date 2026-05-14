@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlanetSettings
   bodyKind: 0
   displayRadius: 2000
-  dayDurationSeconds: 120
+  dayDurationSeconds: 1200
   axialTiltDegrees: 23.5
   bodyMaterial: {fileID: 0}
   bodyColor: {r: 1, g: 1, b: 1, a: 1}
@@ -80,8 +80,13 @@ MonoBehaviour:
   waterResolution: 128
   waterLevelOffset: 0.25
   waterMaterial: {fileID: 2100000, guid: f93bc9b3f540e7d4096ea19c70f9386b, type: 2}
+  grassProfile: {fileID: 11400000, guid: a52b08c4671df5741bd950bb755bd1b2, type: 2}
+  treeProfile: {fileID: 0}
+  generateGrass: 1
+  generateTrees: 1
   configureCelestialBody: 1
   bodyMass: 500000
+  soiRadius: 0
   atmosphereProfile: {fileID: 11400000, guid: 0da9e115ded6fe049a25fc905177ab13, type: 2}
   addTerrainColliders: 1
   terrainLayer: 0

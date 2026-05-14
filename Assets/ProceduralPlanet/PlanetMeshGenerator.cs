@@ -111,6 +111,15 @@ public class PlanetMeshGenerator
         float radius,
         out PlanetMeshBuildStats stats)
     {
+        return GenerateSphereMesh(resolution, radius, "Planet Water", out stats);
+    }
+
+    public Mesh GenerateSphereMesh(
+        int resolution,
+        float radius,
+        string meshName,
+        out PlanetMeshBuildStats stats)
+    {
         resolution = Mathf.Max(1, resolution);
         stats = new PlanetMeshBuildStats();
 
@@ -148,7 +157,7 @@ public class PlanetMeshGenerator
         }.Schedule(resolution * resolution * FaceNormals.Length, IndexBatchSize, vertexHandle);
 
         JobHandle combinedHandle = JobHandle.CombineDependencies(vertexHandle, indexHandle);
-        Mesh mesh = CreateWritableMesh("Planet Water");
+        Mesh mesh = CreateWritableMesh(meshName);
         stats.SetupMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
 
         stopwatch.Restart();

@@ -36,6 +36,7 @@ Shader "ForMankind/Tree Leaf Wind"
         #pragma multi_compile_local _ _TREE_INDIRECT
 
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Assets/ProceduralPlanet/Shaders/PlanetSunLighting.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -281,10 +282,9 @@ Shader "ForMankind/Tree Leaf Wind"
             {
                 half4 surface = SampleLeaf(input, 1.0h);
                 half3 normalWS = normalize(input.normalWS);
-                Light mainLight = GetMainLight();
-                half directLight = saturate(dot(normalWS, mainLight.direction)) * 0.72h + 0.28h;
-                half3 ambient = SampleSH(normalWS);
-                half3 color = surface.rgb * (ambient + mainLight.color * directLight);
+                half3 litColor = ComputePlanetDirectLight(normalWS);
+                half3 ambient = ComputePlanetAmbient(normalWS);
+                half3 color = surface.rgb * (litColor + ambient);
                 return half4(color, surface.a);
             }
             ENDHLSL

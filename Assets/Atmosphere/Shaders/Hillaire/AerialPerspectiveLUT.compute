@@ -1,0 +1,87 @@
+#pragma kernel CSMain
+
+#include "AtmosphereCommon.hlsl"
+#include "AtmosphereSampling.hlsl"
+
+RWTexture3D<float4> _Output;
+uint3 _OutputSize;
+float3 _AtmoCameraPositionWS;
+float4x4 _AtmoCameraInvViewProj;
+
+#define AP_STEP_COUNT 12u
+
+[numthreads(4, 4, 4)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id >= _OutputSize)) return;
+    float3 uvw = (float3(id) + 0.5) / float3(_OutputSize);
+
+    // Reconstruct world-space view direction from UV via inverse view-proj.
+    float4 ndc = float4(uvw.x * 2.0 - 1.0, uvw.y * 2.0 - 1.0, 0.0, 1.0);
+    #if UNITY_UV_STARTS_AT_TOP
+    ndc.y = -ndc.y;
+    #endif
+    float4 worldNear = mul(_AtmoCameraInvViewProj, ndc);
+    worldNear.xyz /= worldNear.w;
+    float3 viewDir = normalize(worldNear.xyz - _AtmoCameraPositionWS);
+
+    // Quadratic slice mapping so near slices are dense.
+    float sliceT = (float(id.z) + 0.5) / float(_OutputSize.z);
+    float dist = sliceT * sliceT * _AtmoAPMaxDistance;
+
+    float3 camPos = _AtmoCameraPositionWS - _AtmoPlanetCenter;
+
+    float2 tAtm    = RaySphere(camPos, viewDir, float3(0, 0, 0), _AtmoTopRadius);
+    if (tAtm.y < 0.0) { _Output[id] = float4(0, 0, 0, 1); return; }
+
+    float tStart = max(0.0, tAtm.x);
+    float tEnd   = min(dist, tAtm.y);
+
+    float2 tGround = RaySphere(camPos, viewDir, float3(0, 0, 0), _AtmoPlanetRadius);
+    if (tGround.x > 0.0) tEnd = min(tEnd, tGround.x);
+
+    if (tEnd <= tStart) { _Output[id] = float4(0, 0, 0, 1); return; }
+
+    float3 ro = camPos + viewDir * tStart;
+    float length_t = tEnd - tStart;
+
+    float seg = length_t / float(AP_STEP_COUNT);
+    float3 transmittance = 1;
+    float3 luminance = 0;
+
+    float cosTheta = dot(viewDir, _AtmoSunDirectionWS);
+    float phaseR = PhaseRayleigh(cosTheta);
+    float phaseM = PhaseMieCornetteShanks(cosTheta, _AtmoMieAnisotropy);
+
+    [loop]
+    for (uint i = 0u; i < AP_STEP_COUNT; i++)
+    {
+        float ti = (float(i) + 0.5) * seg;
+        float3 P = ro + viewDir * ti;
+        float rl = length(P);
+        float h = max(rl - _AtmoPlanetRadius, 0.0);
+        MediumSample m = SampleMedium(h);
+
+        float3 stepExtinction = m.extinction * seg;
+        float3 stepT = exp(-stepExtinction);
+
+        float3 upP = P / max(rl, 1e-3);
+        float muSunP = dot(upP, _AtmoSunDirectionWS);
+        float3 sunT = SampleTransmittance(rl, muSunP);
+        float2 sunHit = RaySphere(P, _AtmoSunDirectionWS, float3(0, 0, 0), _AtmoPlanetRadius);
+        float sunVisible = (sunHit.x > 0.0) ? 0.0 : 1.0;
+        float3 ms = SampleMultiScatter(rl, muSunP);
+
+        float3 stepInScatter =
+            m.scatteringRayleigh * (phaseR * sunT * sunVisible + ms) +
+            m.scatteringMie      * (phaseM * sunT * sunVisible + ms);
+
+        float3 stepScatter = stepInScatter * (1.0 - stepT) / max(m.extinction, 1e-4);
+        luminance += transmittance * stepScatter;
+        transmittance *= stepT;
+    }
+
+    luminance *= _AtmoSunIlluminance;
+    float avgT = dot(transmittance, float3(1.0, 1.0, 1.0)) / 3.0;
+    _Output[id] = float4(luminance, avgT);
+}

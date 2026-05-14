@@ -18,6 +18,7 @@ public class ProceduralPlanet : MonoBehaviour
 
     public PlanetSettings settings;
     public bool autoGenerateOnStart = true;
+    public bool configureGravityBody = true;
 
     public event Action<ProceduralPlanet> Generated;
     public event Action<ProceduralPlanet> Cleared;
@@ -34,6 +35,7 @@ public class ProceduralPlanet : MonoBehaviour
     private Material fallbackWaterMaterial;
     private Rigidbody planetRigidbody;
     private CelestialBody celestialBody;
+    private GravityBody gravityBody;
 
 #if UNITY_EDITOR
     private bool editorRegenerationQueued;
@@ -80,6 +82,8 @@ public class ProceduralPlanet : MonoBehaviour
         if (settings.generateWater)
             waterStats = GenerateWater();
 
+        bool atmosphereConfigured = settings.atmosphereProfile != null;
+
         stageStopwatch.Restart();
         WireSceneReferences();
         double wiringMilliseconds = stageStopwatch.Elapsed.TotalMilliseconds;
@@ -92,6 +96,7 @@ public class ProceduralPlanet : MonoBehaviour
             terrainStats,
             waterStats,
             waterGenerated,
+            atmosphereConfigured,
             colliderMilliseconds,
             wiringMilliseconds);
 
@@ -244,6 +249,19 @@ public class ProceduralPlanet : MonoBehaviour
         celestialBody.radius = settings.radius;
         celestialBody.atmosphere = settings.atmosphereProfile;
         celestialBody.RefreshBodyReference();
+
+        if (configureGravityBody)
+        {
+            gravityBody = GetComponent<GravityBody>();
+            if (gravityBody == null)
+                gravityBody = gameObject.AddComponent<GravityBody>();
+
+            Universe manager = Universe.EnsureExists();
+            UniversePresenter.EnsureExists();
+            Vector3d universePosition = manager.UnprojectFromUnity(transform.position);
+            gravityBody.Configure(settings, transform, settings.radius, settings.bodyMass);
+            gravityBody.ResetState(universePosition, Vector3d.zero, transform.rotation, Vector3d.zero);
+        }
     }
 
     private void ConfigureTerrainCollider(PlanetFace face, Mesh mesh)
@@ -265,25 +283,14 @@ public class ProceduralPlanet : MonoBehaviour
         if (!settings.autoWireSceneReferences || planetRigidbody == null)
             return;
 
-        PlanetWalker[] walkers = FindObjectsByType<PlanetWalker>(FindObjectsSortMode.None);
-        for (int i = 0; i < walkers.Length; i++)
+        if (gravityBody != null)
         {
-            if (walkers[i].planet == null)
-                walkers[i].planet = transform;
-        }
-
-        Gravity[] gravityReceivers = FindObjectsByType<Gravity>(FindObjectsSortMode.None);
-        for (int i = 0; i < gravityReceivers.Length; i++)
-        {
-            if (gravityReceivers[i].gameObject != gameObject && gravityReceivers[i].Attractor == null)
-                gravityReceivers[i].SetBody(planetRigidbody);
-        }
-
-        PerfectOrbitStarter[] orbitStarters = FindObjectsByType<PerfectOrbitStarter>(FindObjectsSortMode.None);
-        for (int i = 0; i < orbitStarters.Length; i++)
-        {
-            if (orbitStarters[i].planetRigidbody == null)
-                orbitStarters[i].planetRigidbody = planetRigidbody;
+            PlayerBody[] players = FindObjectsByType<PlayerBody>(FindObjectsSortMode.None);
+            for (int i = 0; i < players.Length; i++)
+            {
+                if (players[i].Owner == null)
+                    players[i].SetReferenceBody(gravityBody);
+            }
         }
 
         Trajectory[] trajectories = FindObjectsByType<Trajectory>(FindObjectsSortMode.None);
@@ -303,7 +310,7 @@ public class ProceduralPlanet : MonoBehaviour
 
     private void ConfigureAtmosphereControllers()
     {
-        if (celestialBody == null)
+        if (celestialBody == null || celestialBody.atmosphere == null)
             return;
 
         if (settings.addAtmosphereControllerToMainCamera && Camera.main != null)
@@ -344,6 +351,7 @@ public class ProceduralPlanet : MonoBehaviour
         PlanetMeshBuildStats terrainStats,
         PlanetMeshBuildStats waterStats,
         bool waterGenerated,
+        bool atmosphereConfigured,
         double colliderMilliseconds,
         double wiringMilliseconds)
     {
@@ -351,10 +359,14 @@ public class ProceduralPlanet : MonoBehaviour
             ? $"water setup: {waterStats.SetupMilliseconds:0.00} ms | water jobs: {waterStats.JobMilliseconds:0.00} ms | water apply: {waterStats.ApplyMilliseconds:0.00} ms"
             : "water: skipped";
 
+        string atmosphereText = atmosphereConfigured
+            ? "atmosphere: fullscreen volumetric"
+            : "atmosphere: skipped";
+
         Debug.Log(
             $"Planet generated in {totalMilliseconds:0.00} ms | clear: {clearMilliseconds:0.00} ms | setup: {setupMilliseconds:0.00} ms | "
             + $"terrain setup: {terrainStats.SetupMilliseconds:0.00} ms | terrain jobs: {terrainStats.JobMilliseconds:0.00} ms | terrain apply: {terrainStats.ApplyMilliseconds:0.00} ms | "
-            + $"{waterText} | colliders: {colliderMilliseconds:0.00} ms | wiring: {wiringMilliseconds:0.00} ms",
+            + $"{waterText} | {atmosphereText} | colliders: {colliderMilliseconds:0.00} ms | wiring: {wiringMilliseconds:0.00} ms",
             this);
     }
 
@@ -416,7 +428,8 @@ public class ProceduralPlanet : MonoBehaviour
     {
         return mesh != null
             && (mesh.name.StartsWith("Planet Terrain Face", StringComparison.Ordinal)
-                || mesh.name == "Planet Water");
+                || mesh.name == "Planet Water"
+                || mesh.name == "Planet Atmosphere Shell");
     }
 
     private void DestroyGeneratedObject(UnityEngine.Object objectToDestroy)

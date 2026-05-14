@@ -1,5 +1,82 @@
 # Procedural Planet Implementation
 
+# Physically Based Volumetric Atmosphere
+
+- [x] Add profile/controller globals for direct volumetric raymarch settings.
+- [x] Rewrite the atmosphere composite shader as a depth-clamped full-screen raymarcher.
+- [x] Move atmosphere rendering after transparents so depth-writing water occludes the volume.
+- [x] Remove generated atmosphere shell mesh/material integration entirely.
+- [x] Verify C# compilation and record Unity Editor validation requirements.
+
+## Physically Based Volumetric Atmosphere Plan
+
+- Replace the hybrid LUT plus shell atmosphere with one full-screen pass that reconstructs world rays from camera depth.
+- Clamp each raymarch interval by atmosphere sphere entry/exit, scene depth, and the planet ground sphere so terrain and depth-writing water terminate the volume.
+- Support cameras inside and outside the atmosphere with the same interval math.
+- Use exponential altitude density, RGB Rayleigh scattering, scalar Mie scattering, Mie anisotropy, and sun-ray optical depth for sunset/terminator behavior.
+- Add stable per-pixel jitter to the first view sample to hide banding at the balanced default of 32 steps.
+- Preserve existing artistic controls where useful, but retune defaults toward a better physical look.
+
+## Physically Based Volumetric Atmosphere Review
+
+- Replaced the RenderGraph atmosphere feature with a single post-transparent full-screen pass that reads active color/depth, guards against backbuffer sampling, and writes through an intermediate texture.
+- Set the PC renderer to always use an intermediate texture so the post-transparent atmosphere pass can safely sample scene color after depth-writing water renders.
+- Rewrote `Hidden/FullScreen/AtmosphereComposite` as a direct volumetric raymarcher with scene-depth clamping, ground-sphere clamping, camera-inside support, RGB Rayleigh, scalar Mie, sun optical-depth marching, sky/background composition, and stable per-pixel dithering.
+- Added `densityFalloffScale`, scalar `mieScatteringCoefficient`, and balanced `raymarchStepCount = 32` profile controls, and updated the Earth profile defaults for the new model.
+- Removed procedural atmosphere shell generation/material handling and deleted the shell shader asset; legacy cleanup still destroys previously generated shell meshes on regeneration.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+- Unity shader import, Frame Debugger validation, water-depth occlusion, and Play Mode visual tuning still need to be checked in the Editor.
+
+# Atmosphere Shell Depth Integration
+
+- [x] Add a true outer-sphere atmosphere shader using spherical ray intersections and scene-depth clamping.
+- [x] Generate an atmosphere shell mesh for rocky planets at sea-level radius plus atmosphere height.
+- [x] Make transparent water contribute depth before atmosphere rendering so it occludes the shell.
+- [x] Reduce the existing full-screen composite to depth-clamped surface aerial perspective only.
+- [x] Verify C# compilation and record Unity Editor validation requirements.
+
+## Atmosphere Shell Depth Integration Plan
+
+- Keep `AtmosphereController` globals as the single active-body source of truth.
+- Render the halo from a real shell mesh instead of a full-screen sky/limb approximation.
+- Clamp shell volume integration by `_CameraDepthTexture` and the sea-level planet sphere so atmosphere never integrates behind terrain or water.
+- Preserve surface haze, but only where the camera ray has a valid atmosphere segment before the scene depth hit.
+- Keep water visually transparent while adding depth participation for atmosphere occlusion.
+
+## Atmosphere Shell Depth Integration Review
+
+- Added `ForMankind/Atmosphere Shell`, a transparent outer-sphere shader that ray-marches only the valid atmosphere segment, clamps against `_CameraDepthTexture`, and stops at the sea-level planet sphere.
+- Procedural rocky planets now generate an `Atmosphere Shell` child mesh at `settings.radius + atmosphereHeight` with dedicated shell tessellation and use the shell shader through a generated fallback material.
+- Generalized the water sphere mesh generator into a reusable sphere mesh path for water and atmosphere shells.
+- Updated water to write depth during its transparent pass and added a `DepthOnly` pass so it can occlude the later atmosphere shell.
+- Changed the full-screen atmosphere composite so sky pixels pass through unchanged and opaque/transparent scene pixels receive only depth-clamped surface aerial perspective.
+- Corrected that sky pass-through by restoring in-atmosphere sky-view rendering and space background replacement, then moved the composite pass to `BeforeRenderingTransparents` so the shell limb renders afterward instead of being overwritten.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+- Unity shader import and Play Mode validation still need to confirm shell shader compilation, water depth occlusion, stable 3D limb silhouette, and acceptable surface haze strength.
+
+# 64-bit Spatial Architecture Replacement
+
+- [x] Add a 64-bit simulation core (`Vector3d`, universe pose, floating origin manager, and origin-shift participants).
+- [x] Add inertial/reference-frame runtime (`ReferenceFrame`, `ReferenceFrameManager`, body frame provider).
+- [x] Implement a new spherical `PlayerKinematicMotor` with dynamic gravity alignment, spherecast grounding, and dynamic-rigidbody pushing.
+- [x] Wire `SolarSystem`/`SolarSystemBodyInstance` spawn and body updates to the new systems with the legacy movement/gravity stack removed.
+- [x] Run C# build verification and record implementation review notes.
+
+## 64-bit Spatial Architecture Replacement Plan
+
+- Keep authoritative body/player motion in 64-bit space and project into Unity local float space each physics tick.
+- Add explicit body surface/orbital frames so grounded locomotion is frame-relative and momentum transitions are mathematically correct.
+- Introduce a new kinematic motor that supports spherical worlds and pushes dynamic rigidbodies while inheriting/releasing moving-surface momentum.
+- Integrate with existing `SolarSystem` generation/spawn flow using the new components directly and remove legacy `PlanetWalker`/`Gravity` behavior.
+
+## 64-bit Spatial Architecture Replacement Review
+
+- Added `Assets/SpaceSimulation` with `Vector3d`, `UniversePose`, `UniverseManager`, origin-shift participants, reference frames, `UniverseBody`, `UniverseRigidbody`, `DynamicGravityAligner`, and `PlayerKinematicMotor`.
+- Refactored generated solar-system body instances so on-rails body position/velocity are evaluated in 64-bit space and projected into Unity transforms through `UniverseBody`.
+- Replaced `PlanetWalker` and `Gravity` with `PlayerKinematicMotor`; updated the player prefab and legacy scene references to use the new motor or `UniverseRigidbody` where appropriate.
+- Removed old scene/prefab references to the deleted movement/gravity scripts; grep finds no remaining `PlanetWalker` or legacy `Gravity` script references.
+- Verified `dotnet build "Assembly-CSharp.csproj"` succeeds with 0 errors and 0 warnings.
+
 # Fractal Tree GPU Rescue Finish
 
 - [x] Stabilize the existing Burst bake path and make it the default runtime tree library bake.
@@ -617,3 +694,86 @@
 - Sapling now uses clustered branch foliage for a small charming crown, and Dead is slimmer, taller, and more gnarled.
 - Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
 - Unity Play Mode visual validation still needs to run after the clustered profiles receive leaf meshes/materials.
+
+# PlayerBody Sphere-of-Influence Refactor
+
+- [x] Add `soiRadius` field to `PlanetSettings` under World Integration (0 = auto, falls back to radius * 5).
+- [x] Add `SoiRadius` getter to `GravityBody` exposing the setting with the auto-fallback.
+- [x] Rewrite `PlayerBody.cs` to store state in the owner's rotating surface frame (body-local `localPos` / `localVel` / `localRot`).
+- [x] Implement rotating-frame gravity (always) + Coriolis/centrifugal (airborne only), keeping grounded co-rotation geometric.
+- [x] Implement `StartCircularOrbit(axis)` by converting to inertial, setting tangential velocity, and re-expressing in the rotating frame.
+- [x] Implement automatic SOI handoff when `|localPos| > owner.SoiRadius` or the dominant body changes — world pose stays continuous across the swap.
+- [x] Keep collision in Unity space using `CapsuleCast` + `ComputePenetration`, then reconvert the resolved pose back to the rotating local frame.
+- [x] Snapshot world-space `PreviousState` / `CurrentState` for `IUniverseObject` so the existing presenter interpolation keeps visuals smooth.
+- [x] Update `SolarSystem.SpawnPlayerAtSelectedBody` to convert the world spawn pose into the owner's surface frame before calling `motor.Initialize`.
+- [ ] Verify in Play mode: stationary co-rotation, walking, jumping, orbit start period, off-axis orbit, SOI handoff, 144 FPS jitter, and floating-origin pop test (`snapRadius = 50`).
+
+## PlayerBody Sphere-of-Influence Refactor Plan
+
+- Fix the treadmill bug rooted in inertial-frame storage by moving the player's state into the owner planet's rotating surface frame so co-rotation is geometric instead of velocity-matched.
+- Keep `Universe`, `UniversePresenter`, `Vector3d`, `UniverseState`, `IUniverseObject`, `GravityBody.SetState`, and the Kepler integrator untouched; only add the additive `SoiRadius` getter to `GravityBody`.
+- Apply true gravity in body-local axes every step; add Coriolis and centrifugal only while airborne so a grounded player never drifts.
+- Convert between rotating and inertial frames only at boundaries (`StartCircularOrbit`, SOI handoff, collision velocity reconciliation).
+- Preserve serialized field names on `PlayerBody` so the existing Player prefab keeps its tuning; rename `dominantBody` to `owner` with `FormerlySerializedAs` and drop only the now-unused `groundAcceleration`.
+- Keep collision and ground probing in Unity space against the same colliders; reconvert the resolved pose back to the rotating local frame.
+
+## PlayerBody Sphere-of-Influence Refactor Review
+
+- Added `soiRadius` to `PlanetSettings` with a clamp in `OnValidate`; 0 means auto-default.
+- Added `GravityBody.SoiRadius` that returns `settings.soiRadius` when positive, otherwise `radius * 5`.
+- Replaced `PlayerBody.cs` storage: `Vector3d localPos / localVel` and `Quaternion localRot` live in the owner's rotating surface body-local axes; standing still is literally `localVel = 0`.
+- `FixedUpdate` now aligns the rig in body-local axes, probes ground in world space, applies radial gravity in body-local, adds Coriolis + centrifugal only when airborne, translates `localPos` by `wishDir * walkSpeed * dt` when grounded, integrates `localPos += localVel * dt`, runs the existing Unity-space collision pass, then converts the resolved pose back to local.
+- World-space snapshots derived from `owner.CurrentState + localPos/localVel/localRot` feed `IUniverseObject.PreviousState` / `CurrentState`; the presenter keeps interpolating world-space, so visuals stay glass-smooth.
+- `StartCircularOrbit` computes the tangential inertial velocity, then sets `localVel = tangent_local * speed - omega_local × localPos`.
+- `TrySoiHandoff` fires when `|localPos| > owner.SoiRadius` or `Universe.FindDominantBody` returns a stronger body; both `localPos` and `localVel` are re-expressed in the new owner's surface frame, and `localRot` is rebased so world rotation stays continuous.
+- `SolarSystem.SpawnPlayerAtSelectedBody` now converts the world spawn pose into the spawn body's surface frame and calls `motor.Initialize(owner, localPos, localRot)`; orbit start still uses the body's surface-up axis.
+- `PlayerBody.cs.meta` was not touched, so the Player.prefab script reference (GUID `d723511d24ab4c81ba466e8b61ca1010`) survives the rewrite; `FormerlySerializedAs("dominantBody")` keeps the old field value mapped to the new `owner` reference.
+- Unity Play Mode verification still needs to run (no automated tests). Manual checklist: stationary co-rotation, walking, jumping, orbit start period, off-axis orbit, SOI handoff, 144 FPS jitter, and floating-origin snap with `snapRadius = 50`.
+
+# Atmosphere Lighting Bug Finish
+
+- [x] Route grass lighting through the atmosphere-resolved sun direction and illuminance.
+- [x] Apply the same directional-light fallback fix to tree shaders that use `GetMainLight()`.
+- [x] Prevent game/scene camera LUT races by enqueueing the atmosphere pass for game cameras only.
+- [x] Scale aerial-perspective max distance from the active planet at runtime and keep the renderer default as fallback.
+- [x] Replace the space-to-surface composite branch with an aerial-perspective LUT sample instead of sky-view inscatter.
+- [x] Verify C# compilation and record Unity Editor shader/visual validation requirements.
+
+## Atmosphere Lighting Bug Finish Plan
+
+- Preserve the existing runtime architecture: `AtmosphereController` remains the owner of active planet/sun globals, while `AtmosphereRendererFeature` remains the pass/LUT owner.
+- Prefer `_AtmoSunDirectionWS` and `_AtmoSunIlluminance` in grass/tree forward passes so point-star scenes light vegetation the same way the atmosphere does.
+- Keep existing generated-sun fallback paths in shaders that already had them, then fall back to URP `GetMainLight()` for non-atmosphere scenes.
+- Use one active AP max distance from `AtmosphereSystem`, written by the controller and consumed by the renderer pass, so the renderer inspector value is only a fallback.
+- For camera-in-space surface pixels, sample the baked aerial-perspective LUT by screen UV and scene depth instead of adding the full sky-view column over the planet silhouette.
+
+## Atmosphere Lighting Bug Finish Review
+
+- Updated `ProceduralGrassIndirect.shader` to prefer `_AtmoSunDirectionWS` / `_AtmoSunIlluminance`, then fall back to the existing generated point sun, then URP `GetMainLight()`.
+- Updated `TreeLeafWind.shader`, `TreeTrunkGroundBlend.shader`, and `Tree Mass Canopy Opaque.shader` so vegetation no longer depends on a directional URP main light when the atmosphere controller has resolved the runtime point-star sun.
+- Changed `AtmosphereRendererFeature` to enqueue only for `CameraType.Game`, avoiding shared persistent LUTs being re-baked by SceneView with a different camera.
+- Added `AtmosphereSystem.CurrentAerialPerspectiveMaxDistance`; `AtmosphereController` now computes it from active planet radius, atmosphere height, and camera altitude, and the renderer consumes it as the runtime AP distance.
+- Replaced the camera-in-space surface composite branch with an AP LUT sample based on screen UV and clamped scene/atmosphere depth, removing the sky-view full-column inscatter from planet surface pixels.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+- Unity Editor shader import and Play Mode visual validation still need to run in the Editor: grass lit side/night side, tree lighting, orbit rim glow, surface sky gradient, and no uniform glowing planet ball.
+
+## Atmosphere Terminator Pixelation Review
+
+- Increased sky-view LUT resolution from `192x108` to `256x144` for smoother sky/rim gradients.
+- Increased aerial-perspective LUT resolution from `32x32x32` to `128x72x48`; this is the LUT now used over surface pixels and was the most likely source of blocky dark-side transitions.
+- Set all atmosphere LUT RTHandles to bilinear filtering and clamp wrap mode so compute-generated LUT samples interpolate instead of stepping between texels.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings after the quality change.
+- Unity Editor visual validation still needs to confirm terminator smoothness and GPU cost in Play Mode.
+
+## Atmosphere Surface Washout Review
+
+- Found that `AtmosphereComposite.shader` applied `_AtmoExposure` after compositing, which multiplied the already-rendered terrain/vegetation color as well as atmospheric inscatter.
+- Changed sky/space paths to expose only sky, limb, and sun terms; changed surface paths to keep `sceneColor.rgb * ap.a` unexposed and apply `_AtmoExposure` only to `ap.rgb`.
+- Found a second scale mismatch from the vegetation lighting fix: `_AtmoSunIlluminance` is atmosphere-scaled (`Light.intensity * AtmosphereProfile.sunIntensity`) and was too bright for grass/tree materials.
+- Added `_AtmoSurfaceSunColor` from `AtmosphereController` as scene-scale light color (`Light.color * Light.intensity`) while preserving `_AtmoSunIlluminance` for atmospheric scattering.
+- Updated grass and tree shaders to use `_AtmoSurfaceSunColor` with the atmosphere-resolved sun direction, falling back only when that global is unavailable.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings.
+- User validation showed surface washout still remained, proving the issue was AP inscatter being applied across opaque terrain, not only final exposure or vegetation light scale.
+- Added `CompositeSurfaceAerialPerspective` to gate surface AP contribution: close terrain keeps scene color, in-atmosphere terrain fog ramps with distance, and space-to-surface AP ramps only for long atmosphere paths near the limb.
+- Verified `dotnet build "ForMankind.sln"` succeeds with 0 errors and 0 warnings after the AP surface gating fix.
+- Unity Editor visual validation still needs to confirm bright-side terrain remains visible while sky, rim glow, horizon haze, and dark-side transition stay intact.

@@ -25,3 +25,5 @@
 - Imported prefab/model up axes can differ from Unity `+Y`; vegetation scatter should support automatic model-axis alignment or an explicit per-definition rotation offset instead of relying on prefab root rotation hacks.
 - Procedural tube mesh winding depends on transported frame handedness; use a frame convention that matches the triangle order, or generated trees can be inside-out even when vertex normals point outward.
 - Do not treat exploratory/test profile assets as production-authored content just because they have a species name; replace or curate them explicitly when the user asks for real profile libraries.
+- Atmosphere exposure must apply only to sky/inscatter, not to already-rendered scene color; keep scene-scale material light intensity separate from atmosphere sun illuminance.
+- When AP inscatter visibly layers over opaque planet terrain, do not keep tuning exposure first; gate surface AP by distance/limb contribution so it cannot paint the whole planet disk.

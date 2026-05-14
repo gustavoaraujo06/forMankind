@@ -1,0 +1,95 @@
+#pragma kernel CSMain
+
+#include "AtmosphereCommon.hlsl"
+#include "AtmosphereSampling.hlsl"
+
+RWTexture2D<float4> _Output;
+uint2 _OutputSize;
+
+#define MS_DIR_COUNT  64
+#define MS_STEP_COUNT 20
+
+[numthreads(1, 1, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= _OutputSize)) return;
+
+    float2 uv = (float2(id.xy) + 0.5) / float2(_OutputSize);
+    float r, muSun;
+    MultiScatterLUT_RMu(uv, r, muSun);
+
+    float3 sunDir = float3(sqrt(max(1.0 - muSun * muSun, 0.0)), muSun, 0.0);
+    float3 origin = float3(0, r, 0);
+
+    float3 luminanceAccum = 0;
+    float3 fmsAccum = 0;
+
+    [loop]
+    for (int s = 0; s < MS_DIR_COUNT; s++)
+    {
+        float phi = (1.0 + sqrt(5.0)) * 0.5 * float(s);
+        phi = 2.0 * ATMO_PI * frac(phi);
+        float cosTheta = 1.0 - 2.0 * (float(s) + 0.5) / float(MS_DIR_COUNT);
+        float sinTheta = sqrt(max(1.0 - cosTheta * cosTheta, 0.0));
+        float3 rd = float3(sinTheta * cos(phi), cosTheta, sinTheta * sin(phi));
+
+        float2 tAtm    = RaySphere(origin, rd, float3(0, 0, 0), _AtmoTopRadius);
+        float2 tGround = RaySphere(origin, rd, float3(0, 0, 0), _AtmoPlanetRadius);
+        if (tAtm.y < 0.0) continue;
+
+        float tMax = tAtm.y;
+        bool hitGround = tGround.x > 0.0;
+        if (hitGround) tMax = tGround.x;
+
+        float seg = tMax / float(MS_STEP_COUNT);
+        float3 transmittance = 1;
+        float3 inScatter     = 0;
+        float3 inScatterMS   = 0;
+
+        [loop]
+        for (uint i = 0; i < MS_STEP_COUNT; i++)
+        {
+            float ti = (float(i) + 0.5) * seg;
+            float3 P = origin + rd * ti;
+            float rl = length(P);
+            float h = max(rl - _AtmoPlanetRadius, 0.0);
+            MediumSample m = SampleMedium(h);
+
+            float3 stepExtinction = m.extinction * seg;
+            float3 stepT = exp(-stepExtinction);
+
+            float3 upP = P / max(rl, 1e-3);
+            float muSunP = dot(upP, sunDir);
+            float3 sunT = SampleTransmittance(rl, muSunP);
+
+            float2 sunHit = RaySphere(P, sunDir, float3(0, 0, 0), _AtmoPlanetRadius);
+            float sunVisible = (sunHit.x > 0.0) ? 0.0 : 1.0;
+
+            float3 scattering = m.scatteringRayleigh + m.scatteringMie;
+            float3 scatterIntegral = scattering * (1.0 - stepT) / max(m.extinction, 1e-4);
+
+            inScatter   += transmittance * scatterIntegral * sunT * sunVisible;
+            inScatterMS += transmittance * scatterIntegral;
+
+            transmittance *= stepT;
+        }
+
+        if (hitGround)
+        {
+            float3 P = origin + rd * tMax;
+            float3 upP = P / _AtmoPlanetRadius;
+            float muSunP = max(dot(upP, sunDir), 0.0);
+            float3 sunT = SampleTransmittance(_AtmoPlanetRadius, muSunP);
+            inScatter += transmittance * (_AtmoGroundAlbedo / ATMO_PI) * muSunP * sunT;
+        }
+
+        luminanceAccum += inScatter;
+        fmsAccum       += inScatterMS;
+    }
+
+    luminanceAccum /= float(MS_DIR_COUNT);
+    fmsAccum       /= float(MS_DIR_COUNT);
+
+    float3 ms = luminanceAccum / max(1.0 - fmsAccum, 1e-4);
+    _Output[id.xy] = float4(ms, 1.0);
+}

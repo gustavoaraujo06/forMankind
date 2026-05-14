@@ -27,6 +27,7 @@ Shader "ForMankind/Tree Trunk Ground Blend"
         #pragma multi_compile_local _ _TREE_INDIRECT
 
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Assets/ProceduralPlanet/Shaders/PlanetSunLighting.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -79,6 +80,7 @@ Shader "ForMankind/Tree Trunk Ground Blend"
             half groundBlend : TEXCOORD2;
             half4 groundColor : TEXCOORD3;
             half4 trunkColor : TEXCOORD4;
+            float3 positionWS : TEXCOORD5;
         };
 
         half ComputeGroundBlend(half4 color)
@@ -140,6 +142,7 @@ Shader "ForMankind/Tree Trunk Ground Blend"
             half4 trunkColor;
             TransformTreeVertex(input, positionWS, normalWS, groundColor, trunkColor);
             output.positionCS = TransformWorldToHClip(positionWS);
+            output.positionWS = positionWS;
             output.normalWS = normalWS;
             output.groundColor = groundColor;
             output.trunkColor = trunkColor;
@@ -147,6 +150,7 @@ Shader "ForMankind/Tree Trunk Ground Blend"
             VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
             VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS);
             output.positionCS = positionInputs.positionCS;
+            output.positionWS = positionInputs.positionWS;
             output.normalWS = normalInputs.normalWS;
             output.groundColor = (half4)UNITY_ACCESS_INSTANCED_PROP(TreeProps, _GroundColor);
             output.trunkColor = (half4)UNITY_ACCESS_INSTANCED_PROP(TreeProps, _TrunkColor);
@@ -178,10 +182,9 @@ Shader "ForMankind/Tree Trunk Ground Blend"
             half4 TrunkFrag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                Light mainLight = GetMainLight();
-                half directLight = saturate(dot(normalWS, mainLight.direction)) * 0.76h + 0.24h;
-                half3 ambient = SampleSH(normalWS);
-                half3 color = SampleTrunkAlbedo(input) * (ambient + mainLight.color * directLight);
+                half3 litColor = ComputePlanetDirectLight(normalWS);
+                half3 ambient = ComputePlanetAmbient(normalWS);
+                half3 color = SampleTrunkAlbedo(input) * (litColor + ambient);
                 return half4(color, 1.0h);
             }
             ENDHLSL

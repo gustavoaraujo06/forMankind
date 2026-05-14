@@ -32,6 +32,7 @@ Shader "ForMankind/Tree Mass Canopy Opaque"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Assets/ProceduralPlanet/Shaders/PlanetSunLighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -121,9 +122,9 @@ Shader "ForMankind/Tree Mass Canopy Opaque"
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                Light mainLight = GetMainLight();
-                half ndl = saturate(dot(normalWS, mainLight.direction));
-                half3 ambient = SampleSH(normalWS);
+                half3 sunDir = GetPlanetSunDirection();
+                half3 litColor = ComputePlanetDirectLight(normalWS);
+                half ndl = saturate(dot(normalWS, sunDir));
 
                 half rim = pow(saturate(1.0h - dot(normalWS, normalize(input.viewDirWS))), 2.0h) * _RimStrength;
                 float noise = frac(sin(dot(input.positionWS, float3(12.9898, 78.233, 37.719)) * _NoiseScale) * 43758.5453);
@@ -131,8 +132,9 @@ Shader "ForMankind/Tree Mass Canopy Opaque"
                 half interior = (1.0h - ndl) * _InteriorStrength;
                 half vertical = lerp(1.0h - _VerticalGradientStrength, 1.0h + _VerticalGradientStrength, input.heightFactor);
 
+                half3 ambient = ComputePlanetAmbient(normalWS);
                 half3 baseLeaf = _BaseColor.rgb * input.leafColor.rgb;
-                half3 lit = baseLeaf * (ambient + mainLight.color * (ndl * 0.8h + 0.2h));
+                half3 lit = baseLeaf * (litColor + ambient);
                 lit = lerp(lit, lit * _InteriorTint.rgb, interior);
                 lit += _RimColor.rgb * rim;
                 lit *= vertical + noiseTerm;

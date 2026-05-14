@@ -5,78 +5,65 @@ using UnityEngine.Rendering.RenderGraphModule;
 
 public class AtmosphereRendererFeature : ScriptableRendererFeature
 {
-    [SerializeField] Shader shader;
-    [SerializeField] bool   mobileQuality;
+    [SerializeField] Shader compositeShader;
 
-    static readonly int s_UseMobile = Shader.PropertyToID("_AtmoUseMobileQuality");
+    static readonly int s_CameraDepthTexture = Shader.PropertyToID("_CameraDepthTexture");
 
-    Material       _material;
+    Material       _compositeMaterial;
     AtmospherePass _pass;
 
     public override void Create()
     {
-        if (shader == null)
-            shader = Shader.Find("Hidden/FullScreen/Atmosphere");
+        if (compositeShader == null)
+            compositeShader = Shader.Find("Hidden/FullScreen/AtmosphereComposite");
 
-        if (shader != null)
-            _material = CoreUtils.CreateEngineMaterial(shader);
+        if (compositeShader != null)
+            _compositeMaterial = CoreUtils.CreateEngineMaterial(compositeShader);
         else
-            Debug.LogWarning("[AtmosphereRendererFeature] Shader 'Hidden/FullScreen/Atmosphere' not found.");
+            Debug.LogWarning("[AtmosphereRendererFeature] Composite shader 'Hidden/FullScreen/AtmosphereComposite' not found.");
 
-        Shader.SetGlobalInt(s_UseMobile, mobileQuality ? 1 : 0);
-        _pass = new AtmospherePass(_material);
+        _pass = new AtmospherePass
+        {
+            compositeMaterial = _compositeMaterial,
+        };
     }
 
     public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
     {
-        if (_material == null) return;
-
+        if (_compositeMaterial == null) return;
         var camType = renderingData.cameraData.cameraType;
-        if (camType != CameraType.Game && camType != CameraType.SceneView) return;
-
+        if (camType != CameraType.Game) return;
         renderer.EnqueuePass(_pass);
     }
 
     protected override void Dispose(bool disposing)
     {
-        CoreUtils.Destroy(_material);
-        _pass?.Dispose();
+        CoreUtils.Destroy(_compositeMaterial);
     }
 
-    // ── Pass data structs ────────────────────────────────────────────────────
-
-    class EffectPassData
+    class AtmospherePass : ScriptableRenderPass
     {
-        public Material      material;
-        public TextureHandle source;
-        public TextureHandle depth;
-    }
+        public Material compositeMaterial;
 
-    class CopyPassData
-    {
-        public TextureHandle source;
-    }
-
-    // ── Render pass ──────────────────────────────────────────────────────────
-
-    class AtmospherePass : ScriptableRenderPass, System.IDisposable
-    {
-        readonly Material _material;
-        RTHandle          _tempHandle; // used only in compatibility mode
-
-        static readonly int s_DepthTex = Shader.PropertyToID("_CameraDepthTexture");
-
-        public AtmospherePass(Material mat)
+        public AtmospherePass()
         {
-            _material       = mat;
-            renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing;
+            renderPassEvent = RenderPassEvent.AfterRenderingTransparents;
             ConfigureInput(ScriptableRenderPassInput.Depth);
         }
 
-        // ── Render Graph path (Unity 6 default) ─────────────────────────────
+        class CompositeData
+        {
+            public Material      material;
+            public TextureHandle source;
+            public TextureHandle depth;
+        }
+
+        class CopyData { public TextureHandle source; }
+
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
         {
-            if (_material == null) return;
+            if (compositeMaterial == null) return;
+            if (AtmosphereSystem.CurrentProfile == null) return;
 
             var stack = VolumeManager.instance.stack;
             var comp  = stack.GetComponent<AtmosphereVolumeComponent>();
@@ -84,94 +71,47 @@ public class AtmosphereRendererFeature : ScriptableRendererFeature
 
             var resourceData = frameData.Get<UniversalResourceData>();
             var cameraData   = frameData.Get<UniversalCameraData>();
-
-            TextureHandle activeColor = resourceData.activeColorTexture;
-            if (!activeColor.IsValid()) return;
+            if (resourceData.isActiveTargetBackBuffer) return;
+            if (!resourceData.activeColorTexture.IsValid()) return;
+            if (!resourceData.activeDepthTexture.IsValid()) return;
 
             var desc = cameraData.cameraTargetDescriptor;
             desc.depthBufferBits = 0;
-            TextureHandle temp = UniversalRenderer.CreateRenderGraphTexture(
-                renderGraph, desc, "_AtmosphereTemp", false);
+            TextureHandle temp = UniversalRenderer.CreateRenderGraphTexture(renderGraph, desc, "_AtmosphereTemp", false);
+            TextureHandle activeColor = resourceData.activeColorTexture;
+            TextureHandle activeDepth = resourceData.activeDepthTexture;
 
-            // Pass 1: blit through atmosphere shader → temp
-            using (var builder = renderGraph.AddRasterRenderPass<EffectPassData>(
-                       "AtmosphereEffect", out var passData))
+            using (var builder = renderGraph.AddRasterRenderPass<CompositeData>("VolumetricAtmosphere", out var data))
             {
-                passData.material = _material;
-                passData.source   = activeColor;
-                passData.depth    = resourceData.activeDepthTexture;
+                data.material = compositeMaterial;
+                data.source   = activeColor;
+                data.depth    = activeDepth;
 
                 builder.UseTexture(activeColor);
-                if (passData.depth.IsValid())
-                    builder.UseTexture(passData.depth);
+                builder.UseTexture(activeDepth);
                 builder.SetRenderAttachment(temp, 0);
                 builder.AllowPassCulling(false);
                 builder.AllowGlobalStateModification(true);
 
-                builder.SetRenderFunc(static (EffectPassData data, RasterGraphContext ctx) =>
+                builder.SetRenderFunc(static (CompositeData d, RasterGraphContext ctx) =>
                 {
-                    if (data.depth.IsValid())
-                        ctx.cmd.SetGlobalTexture(s_DepthTex, data.depth);
-                    Blitter.BlitTexture(ctx.cmd, data.source,
-                        new Vector4(1f, 1f, 0f, 0f), data.material, 0);
+                    ctx.cmd.SetGlobalTexture(s_CameraDepthTexture, d.depth);
+                    Blitter.BlitTexture(ctx.cmd, d.source, new Vector4(1f, 1f, 0f, 0f), d.material, 0);
                 });
             }
 
-            // Pass 2: copy temp → active color
-            using (var builder = renderGraph.AddRasterRenderPass<CopyPassData>(
-                       "AtmosphereCopyBack", out var passData))
+            using (var builder = renderGraph.AddRasterRenderPass<CopyData>("VolumetricAtmosphereCopyBack", out var data))
             {
-                passData.source = temp;
+                data.source = temp;
                 builder.UseTexture(temp);
                 builder.SetRenderAttachment(activeColor, 0);
                 builder.AllowPassCulling(false);
 
-                builder.SetRenderFunc(static (CopyPassData data, RasterGraphContext ctx) =>
+                builder.SetRenderFunc(static (CopyData d, RasterGraphContext ctx) =>
                 {
-                    Blitter.BlitTexture(ctx.cmd, data.source,
-                        new Vector4(1f, 1f, 0f, 0f), 0f, false);
+                    Blitter.BlitTexture(ctx.cmd, d.source, new Vector4(1f, 1f, 0f, 0f), 0f, false);
                 });
             }
-        }
-
-        // ── Compatibility mode path (RenderGraph disabled) ───────────────────
-        [System.Obsolete("Compatibility-mode fallback. The default Unity 6 path uses RecordRenderGraph.")]
-        public override void OnCameraSetup(CommandBuffer cmd, ref RenderingData renderingData)
-        {
-            var desc = renderingData.cameraData.cameraTargetDescriptor;
-            desc.depthBufferBits = 0;
-#pragma warning disable CS0618
-            RenderingUtils.ReAllocateIfNeeded(ref _tempHandle, desc, name: "_AtmosphereTemp");
-#pragma warning restore CS0618
-        }
-
-        [System.Obsolete("Compatibility-mode fallback. The default Unity 6 path uses RecordRenderGraph.")]
-        public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
-        {
-            if (_material == null) return;
-
-            var stack = VolumeManager.instance.stack;
-            var comp  = stack.GetComponent<AtmosphereVolumeComponent>();
-            if (comp == null || !comp.IsActive()) return;
-
-            var cmd         = CommandBufferPool.Get("AtmosphereEffect");
-#pragma warning disable CS0618
-            var colorTarget = renderingData.cameraData.renderer.cameraColorTargetHandle;
-            var depthTarget = renderingData.cameraData.renderer.cameraDepthTargetHandle;
-#pragma warning restore CS0618
-
-            cmd.SetGlobalTexture(s_DepthTex, depthTarget);
-            Blitter.BlitCameraTexture(cmd, colorTarget, _tempHandle, _material, 0);
-            Blitter.BlitCameraTexture(cmd, _tempHandle, colorTarget);
-
-            context.ExecuteCommandBuffer(cmd);
-            CommandBufferPool.Release(cmd);
-        }
-
-        public void Dispose()
-        {
-            _tempHandle?.Release();
-            _tempHandle = null;
         }
     }
 }

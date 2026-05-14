@@ -20,11 +20,11 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
-  m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientSkyColor: {r: 0, g: 0, b: 0, a: 1}
+  m_AmbientEquatorColor: {r: 0, g: 0, b: 0, a: 1}
+  m_AmbientGroundColor: {r: 0, g: 0, b: 0, a: 1}
+  m_AmbientIntensity: 0
+  m_AmbientMode: 3
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 0}
   m_HaloStrength: 0.5
@@ -395,7 +395,7 @@ Light:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 410087039}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 12
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -668,10 +668,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 851679170}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2ade7cd1354576645b271131a4464e3f, type: 3}
+  m_Script: {fileID: 11500000, guid: 315dd263d53646ca9e882c820bfd1011, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Gravity
-  body: {fileID: 0}
+  m_EditorClassIdentifier: Assembly-CSharp::UniverseRigidbody
 --- !u!65 &851679177
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -812,7 +811,6 @@ GameObject:
   - component: {fileID: 1299237392}
   - component: {fileID: 1299237391}
   - component: {fileID: 1299237390}
-  - component: {fileID: 1299237389}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -820,19 +818,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1299237389
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1299237388}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2ade7cd1354576645b271131a4464e3f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Gravity
-  body: {fileID: 0}
 --- !u!114 &1299237390
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -842,23 +827,29 @@ MonoBehaviour:
   m_GameObject: {fileID: 1299237388}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ad27b5c401f320442aa13f4636b3e00d, type: 3}
+  m_Script: {fileID: 11500000, guid: d723511d24ab4c81ba466e8b61ca1010, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlanetWalker
-  planet: {fileID: 0}
-  alignSpeed: 30
-  moveSpeed: 6
-  acceleration: 30
-  airControlMultiplier: 0
-  jumpForce: 8
-  groundCheckDistance: 1.1
-  groundMask:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBody
+  dominantBody: {fileID: 0}
+  autoTrackDominantBody: 1
+  walkSpeed: 6
+  groundAcceleration: 30
+  airAcceleration: 12
+  jumpSpeed: 8
+  gravityScale: 1
+  groundProbeDistance: 0.35
+  slopeLimitDegrees: 65
+  skinWidth: 0.035
+  collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  pushStrength: 1
+  maxPushVelocityChange: 8
   cameraTransform: {fileID: 330585546}
   mouseSensitivity: 0.15
   pitchMin: -80
   pitchMax: 80
+  alignSpeed: 30
 --- !u!54 &1299237391
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -881,11 +872,11 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 1
+  m_Constraints: 112
+  m_CollisionDetection: 3
 --- !u!136 &1299237392
 CapsuleCollider:
   m_ObjectHideFlags: 0
